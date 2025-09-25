@@ -20,12 +20,13 @@ import (
 
 // Tunnel represents an active tunnel
 type Tunnel struct {
-	ID          string
-	Subdomain   string
-	LocalPort   int
-	CreatedAt   time.Time
-	Connections map[string]*TunnelConnection
-	mu          sync.RWMutex
+	ID               string
+	Subdomain        string
+	LocalPort        int
+	CreatedAt        time.Time
+	Connections      map[string]*TunnelConnection
+	responseChannels map[string]chan map[string]interface{}
+	mu               sync.RWMutex
 }
 
 // TunnelConnection represents a connection through a tunnel
@@ -341,12 +342,16 @@ func (s *Server) HomeHandler(w http.ResponseWriter, r *http.Request) {
             try {
                 // Create a unique tunnel ID
                 const tunnelId = subdomain + '_' + localPort + '_' + Date.now();
+                console.log('🚀 [TUNNEL START] Starting tunnel for', subdomain, 'on port', localPort);
+                console.log('🆔 [TUNNEL START] Tunnel ID:', tunnelId);
                 
                 // Connect directly to the tunnel subdomain
-                const tunnelWs = new WebSocket('ws://' + subdomain + '.' + window.location.host);
+                const tunnelUrl = 'ws://' + subdomain + '.' + window.location.host;
+                console.log('🔌 [TUNNEL START] Connecting to tunnel server:', tunnelUrl);
+                const tunnelWs = new WebSocket(tunnelUrl);
                 
                 tunnelWs.onopen = function() {
-                    console.log('Tunnel WebSocket connected for', subdomain);
+                    console.log('✅ [TUNNEL START] Tunnel WebSocket connected for', subdomain);
                     
                     // Store the connection
                     tunnelConnections.set(tunnelId, {
@@ -356,49 +361,64 @@ func (s *Server) HomeHandler(w http.ResponseWriter, r *http.Request) {
                         startTime: new Date(),
                         localWs: null
                     });
+                    console.log('💾 [TUNNEL START] Connection stored in tunnelConnections');
                     
                     // Start the tunnel by sending a message to the server
-                    tunnelWs.send(JSON.stringify({
+                    const startMessage = {
                         type: 'tunnel_start',
                         localPort: localPort,
                         tunnelId: tunnelId
-                    }));
+                    };
+                    console.log('📤 [TUNNEL START] Sending start message:', startMessage);
+                    tunnelWs.send(JSON.stringify(startMessage));
                     
                     alert('Tunnel started! Your local service on port ' + localPort + ' is now accessible at ' + subdomain + '.' + window.location.host);
                 };
                 
                 tunnelWs.onmessage = function(event) {
-                    console.log('Tunnel message received:', event.data);
+                    console.log('📨 [TUNNEL] Message received from server:', event.data);
                     
                     try {
                         const data = JSON.parse(event.data);
+                        console.log('📋 [TUNNEL] Parsed message type:', data.type);
+                        
                         if (data.type === 'tunnel_ready') {
-                            console.log('Tunnel is ready for connections');
+                            console.log('✅ [TUNNEL] Tunnel is ready for connections');
                         } else if (data.type === 'connect_to_localhost') {
-                            console.log('Server wants browser to connect to localhost port', data.port);
+                            console.log('🔗 [TUNNEL] Server wants browser to connect to localhost port', data.port);
                             // Connect to localhost from browser
                             connectToLocalhost(tunnelId, data.port);
+                        } else if (data.type === 'http_request') {
+                            console.log('🌐 [TUNNEL] Server wants browser to make HTTP request');
+                            // Handle HTTP request from server
+                            handleHttpRequest(tunnelId, data);
                         } else if (data.type === 'error') {
+                            console.error('❌ [TUNNEL] Server error:', data.message);
                             alert('Tunnel error: ' + data.message);
+                        } else {
+                            console.log('ℹ️ [TUNNEL] Unknown message type:', data.type);
                         }
                     } catch (e) {
                         // Handle binary data or non-JSON messages
-                        console.log('Received data:', event.data);
+                        console.log('📦 [TUNNEL] Received binary/non-JSON data:', event.data);
                     }
                 };
                 
                 tunnelWs.onclose = function() {
-                    console.log('Tunnel WebSocket closed for', subdomain);
+                    console.log('🔌 [TUNNEL] WebSocket closed for', subdomain);
+                    console.log('🗑️ [TUNNEL] Removing connection from tunnelConnections');
                     tunnelConnections.delete(tunnelId);
                 };
                 
                 tunnelWs.onerror = function(error) {
-                    console.error('Tunnel WebSocket error:', error);
+                    console.error('❌ [TUNNEL] WebSocket error:', error);
+                    console.error('💥 [TUNNEL] Error details:', error.message);
                     alert('Error connecting to tunnel. Make sure your local service is running on port ' + localPort);
                 };
                 
             } catch (error) {
-                console.error('Error starting tunnel:', error);
+                console.error('💥 [TUNNEL] Error starting tunnel:', error);
+                console.error('🚫 [TUNNEL] Error details:', error.message);
                 alert('Error starting tunnel: ' + error.message);
             }
         }
@@ -406,45 +426,116 @@ func (s *Server) HomeHandler(w http.ResponseWriter, r *http.Request) {
         function connectToLocalhost(tunnelId, port) {
             const connection = tunnelConnections.get(tunnelId);
             if (!connection) {
-                console.error('Tunnel connection not found:', tunnelId);
+                console.error('❌ [LOCALHOST] Tunnel connection not found:', tunnelId);
                 return;
             }
             
             try {
+                console.log('🔗 [LOCALHOST] Attempting to connect to localhost port', port);
                 // Connect to localhost from browser
                 const localWs = new WebSocket('ws://localhost:' + port);
                 
                 localWs.onopen = function() {
-                    console.log('Connected to localhost port', port);
+                    console.log('✅ [LOCALHOST] Connected to localhost port', port);
                     connection.localWs = localWs;
                     
                     // Set up data forwarding between tunnel and localhost
                     localWs.onmessage = function(event) {
-                        // Forward data from localhost to tunnel server
+                        console.log('📤 [LOCALHOST] Forwarding data from localhost to tunnel server');
                         connection.ws.send(event.data);
                     };
                     
                     connection.ws.onmessage = function(event) {
                         // Forward data from tunnel server to localhost
                         if (connection.localWs && connection.localWs.readyState === WebSocket.OPEN) {
+                            console.log('📥 [LOCALHOST] Forwarding data from tunnel server to localhost');
                             connection.localWs.send(event.data);
                         }
                     };
                 };
                 
                 localWs.onclose = function() {
-                    console.log('Localhost WebSocket closed for port', port);
+                    console.log('🔌 [LOCALHOST] WebSocket closed for port', port);
                     connection.localWs = null;
                 };
                 
                 localWs.onerror = function(error) {
-                    console.error('Localhost WebSocket error:', error);
+                    console.error('❌ [LOCALHOST] WebSocket error:', error);
                     alert('Error connecting to localhost port ' + port + '. Make sure your local service supports WebSocket connections.');
                 };
                 
             } catch (error) {
-                console.error('Error connecting to localhost:', error);
+                console.error('💥 [LOCALHOST] Error connecting to localhost:', error);
                 alert('Error connecting to localhost port ' + port + ': ' + error.message);
+            }
+        }
+        
+        function handleHttpRequest(tunnelId, requestData) {
+            const connection = tunnelConnections.get(tunnelId);
+            if (!connection) {
+                console.error('❌ Tunnel connection not found:', tunnelId);
+                return;
+            }
+            
+            try {
+                // Make HTTP request to localhost
+                const url = 'http://localhost:' + connection.localPort + requestData.path + 
+                           (requestData.query ? '?' + requestData.query : '');
+                
+                console.log('🌐 [HTTP PROXY] Received request from tunnel server:');
+                console.log('   📤 Method:', requestData.method);
+                console.log('   🎯 Path:', requestData.path);
+                console.log('   ❓ Query:', requestData.query || '(none)');
+                console.log('   📋 Headers:', requestData.headers);
+                console.log('   🔗 Target URL:', url);
+                console.log('   🔢 Local Port from connection:', connection.localPort);
+                
+                fetch(url, {
+                    method: requestData.method,
+                    headers: requestData.headers,
+                    body: requestData.body || undefined
+                })
+                .then(response => {
+                    console.log('📥 [HTTP PROXY] Response received from localhost:');
+                    console.log('   📊 Status:', response.status, response.statusText);
+                    console.log('   📋 Response Headers:', Object.fromEntries(response.headers.entries()));
+                    
+                    // Get response body first
+                    response.text().then(body => {
+                        console.log('📄 [HTTP PROXY] Response body length:', body.length, 'characters');
+                        console.log('📄 [HTTP PROXY] Response body preview:', body.substring(0, 200) + (body.length > 200 ? '...' : ''));
+                        
+                        // Send response back to tunnel server
+                        const responseData = {
+                            type: 'http_response',
+                            request_id: requestData.request_id,
+                            status: response.status,
+                            statusText: response.statusText,
+                            headers: Object.fromEntries(response.headers.entries()),
+                            body: body
+                        };
+                        
+                        connection.ws.send(JSON.stringify(responseData));
+                        console.log('✅ [HTTP PROXY] Response sent back to tunnel server');
+                        console.log('🔄 [HTTP PROXY] Request cycle complete');
+                    });
+                })
+                .catch(error => {
+                    console.error('❌ [HTTP PROXY] Request failed:', error);
+                    console.error('   🚫 Error details:', error.message);
+                    
+                    // Send error response back to tunnel server
+                    const errorResponse = {
+                        type: 'http_error',
+                        request_id: requestData.request_id,
+                        error: error.message
+                    };
+                    connection.ws.send(JSON.stringify(errorResponse));
+                    console.log('📤 [HTTP PROXY] Error response sent to tunnel server');
+                });
+                
+            } catch (error) {
+                console.error('💥 [HTTP PROXY] Unexpected error:', error);
             }
         }
         
@@ -648,6 +739,26 @@ func (s *Server) handleWebSocketTunnel(ws *websocket.Conn, tunnel *Tunnel) {
 							conn.Conn = nil
 						}
 						ws.WriteMessage(websocket.TextMessage, []byte(`{"type":"tunnel_stopped","message":"Tunnel stopped"}`))
+					
+					case "http_response":
+						// Browser sent HTTP response
+						if requestID, ok := msg["request_id"].(string); ok {
+							tunnel.mu.RLock()
+							if responseChan, exists := tunnel.responseChannels[requestID]; exists {
+								responseChan <- msg
+							}
+							tunnel.mu.RUnlock()
+						}
+					
+					case "http_error":
+						// Browser sent HTTP error
+						if requestID, ok := msg["request_id"].(string); ok {
+							tunnel.mu.RLock()
+							if responseChan, exists := tunnel.responseChannels[requestID]; exists {
+								responseChan <- msg
+							}
+							tunnel.mu.RUnlock()
+						}
 					}
 				}
 			}
@@ -709,39 +820,95 @@ func (s *Server) handleHTTPTunnel(w http.ResponseWriter, r *http.Request, tunnel
 		return
 	}
 	
-	// There's an active browser connection - we need to relay the HTTP request
-	// through the WebSocket connection to the browser, which will then connect to localhost
+	// There's an active browser connection - relay the HTTP request through WebSocket
+	log.Printf("Relaying HTTP request through browser connection")
 	
-	// For now, return a message that the tunnel is active but HTTP proxying through browser
-	// is not yet implemented
-	w.Header().Set("Content-Type", "text/html")
-	fmt.Fprintf(w, `
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Tunnel Active</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 40px; background: #f0f0f0; }
-        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); text-align: center; }
-        h1 { color: #333; }
-        .info { background: #d4edda; padding: 15px; border-radius: 4px; margin: 20px 0; border: 1px solid #c3e6cb; }
-        .success { color: #28a745; font-weight: bold; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>🚇 Tunnel Active</h1>
-        <div class="info">
-            <p><strong>Subdomain:</strong> %s</p>
-            <p><strong>Local Port:</strong> %d</p>
-            <p class="success">Tunnel is active and connected to browser!</p>
-        </div>
-        <p>HTTP proxying through browser is not yet implemented.</p>
-        <p>WebSocket tunneling is available for real-time connections.</p>
-    </div>
-</body>
-</html>
-`, tunnel.Subdomain, tunnel.LocalPort)
+	// Find an active browser connection
+	var activeConn *TunnelConnection
+	tunnel.mu.RLock()
+	for _, conn := range tunnel.Connections {
+		if conn.WSConn != nil {
+			activeConn = conn
+			break
+		}
+	}
+	tunnel.mu.RUnlock()
+	
+	if activeConn == nil {
+		http.Error(w, "No active browser connection", http.StatusServiceUnavailable)
+		return
+	}
+	
+	// Create a unique request ID
+	requestID := generateID()
+	
+	// Prepare HTTP request data
+	requestData := map[string]interface{}{
+		"type": "http_request",
+		"request_id": requestID,
+		"method": r.Method,
+		"path": r.URL.Path,
+		"query": r.URL.RawQuery,
+		"headers": r.Header,
+		"body": "", // For now, we'll handle GET requests only
+	}
+	
+	// Create a channel to receive the response
+	responseChan := make(chan map[string]interface{}, 1)
+	
+	// Store the response channel with the request ID for later retrieval
+	tunnel.mu.Lock()
+	if tunnel.responseChannels == nil {
+		tunnel.responseChannels = make(map[string]chan map[string]interface{})
+	}
+	tunnel.responseChannels[requestID] = responseChan
+	tunnel.mu.Unlock()
+	
+	// Clean up the response channel when done
+	defer func() {
+		tunnel.mu.Lock()
+		delete(tunnel.responseChannels, requestID)
+		tunnel.mu.Unlock()
+		close(responseChan)
+	}()
+	
+	// Send request to browser
+	requestJSON, _ := json.Marshal(requestData)
+	err := activeConn.WSConn.WriteMessage(websocket.TextMessage, requestJSON)
+	if err != nil {
+		log.Printf("Failed to send HTTP request to browser: %v", err)
+		http.Error(w, "Failed to relay request to browser", http.StatusServiceUnavailable)
+		return
+	}
+	
+	// Wait for response from browser with timeout
+	select {
+	case response := <-responseChan:
+		// Write response headers
+		if headers, ok := response["headers"].(map[string]interface{}); ok {
+			for key, value := range headers {
+				if strValue, ok := value.(string); ok {
+					w.Header().Set(key, strValue)
+				}
+			}
+		}
+		
+		// Write status code
+		if status, ok := response["status"].(float64); ok {
+			w.WriteHeader(int(status))
+		} else {
+			w.WriteHeader(http.StatusOK)
+		}
+		
+		// Write response body
+		if body, ok := response["body"].(string); ok {
+			fmt.Fprint(w, body)
+		}
+		
+	case <-time.After(10 * time.Second):
+		log.Printf("Timeout waiting for HTTP response from browser")
+		http.Error(w, "Request timeout", http.StatusGatewayTimeout)
+	}
 }
 
 // proxyWebSocketToLocal proxies data from WebSocket to local connection
@@ -827,8 +994,8 @@ func main() {
 	// WebSocket route
 	r.HandleFunc("/ws", server.WebSocketHandler)
 	
-	// Tunnel subdomain handler
-	r.HandleFunc("/", server.TunnelHandler).Host("{subdomain}." + domain)
+	// Tunnel subdomain handler - catch all paths for subdomains
+	r.PathPrefix("/").HandlerFunc(server.TunnelHandler).Host("{subdomain}." + domain)
 	
 	// Home page
 	r.HandleFunc("/", server.HomeHandler)
