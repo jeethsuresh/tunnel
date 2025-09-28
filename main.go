@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html/template"
 	"log"
 	"net"
 	"net/http"
@@ -36,6 +37,12 @@ type TunnelConnection struct {
 	Conn     net.Conn
 	WSConn   *websocket.Conn
 	CreatedAt time.Time
+}
+
+// InactiveTunnelData represents data for the inactive tunnel template
+type InactiveTunnelData struct {
+	Subdomain string
+	LocalPort int
 }
 
 // TunnelManager manages all active tunnels
@@ -135,14 +142,27 @@ func (t *Tunnel) RemoveConnection(connID string) {
 
 // Server represents the main server
 type Server struct {
-	tunnelManager *TunnelManager
-	upgrader      websocket.Upgrader
-	domain        string
-	port          string
+	tunnelManager     *TunnelManager
+	upgrader          websocket.Upgrader
+	domain            string
+	port              string
+	homeTemplate      *template.Template
+	inactiveTemplate  *template.Template
 }
 
 // NewServer creates a new server instance
 func NewServer(domain, port string) *Server {
+	// Load HTML templates
+	homeTemplate, err := template.ParseFiles("static/templates/index.html")
+	if err != nil {
+		log.Fatal("Failed to load home template:", err)
+	}
+	
+	inactiveTemplate, err := template.ParseFiles("static/templates/inactive-tunnel.html")
+	if err != nil {
+		log.Fatal("Failed to load inactive template:", err)
+	}
+	
 	return &Server{
 		tunnelManager: NewTunnelManager(),
 		upgrader: websocket.Upgrader{
@@ -150,8 +170,10 @@ func NewServer(domain, port string) *Server {
 				return true // Allow all origins for development
 			},
 		},
-		domain: domain,
-		port:   port,
+		domain:           domain,
+		port:             port,
+		homeTemplate:     homeTemplate,
+		inactiveTemplate: inactiveTemplate,
 	}
 }
 
@@ -164,435 +186,8 @@ func generateID() string {
 
 // HomeHandler serves the main webpage
 func (s *Server) HomeHandler(w http.ResponseWriter, r *http.Request) {
-	tmpl := `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tunnel Server</title>
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-            background: #f5f5f5;
-        }
-        .container {
-            background: white;
-            border-radius: 8px;
-            padding: 30px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
-        h1 {
-            color: #333;
-            margin-bottom: 30px;
-        }
-        .form-group {
-            margin-bottom: 20px;
-        }
-        label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: 500;
-        }
-        input[type="text"], input[type="number"] {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-            font-size: 16px;
-        }
-        button {
-            background: #007bff;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 16px;
-            margin-right: 10px;
-        }
-        button:hover {
-            background: #0056b3;
-        }
-        button:disabled {
-            background: #ccc;
-            cursor: not-allowed;
-        }
-        button.danger {
-            background: #dc3545;
-        }
-        button.danger:hover {
-            background: #c82333;
-        }
-        .tunnel-list {
-            margin-top: 30px;
-        }
-        .tunnel-item {
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-            border-radius: 4px;
-            padding: 15px;
-            margin-bottom: 10px;
-        }
-        .tunnel-url {
-            font-family: monospace;
-            background: #e9ecef;
-            padding: 5px 10px;
-            border-radius: 3px;
-            display: inline-block;
-            margin: 5px 0;
-        }
-        .status {
-            display: inline-block;
-            padding: 4px 8px;
-            border-radius: 3px;
-            font-size: 12px;
-            font-weight: 500;
-        }
-        .status.active {
-            background: #d4edda;
-            color: #155724;
-        }
-        .status.inactive {
-            background: #f8d7da;
-            color: #721c24;
-        }
-        .error {
-            color: #dc3545;
-            margin-top: 10px;
-        }
-        .success {
-            color: #28a745;
-            margin-top: 10px;
-        }
-        .tunnel-status {
-            margin-top: 20px;
-            padding: 10px;
-            border-radius: 4px;
-            background: #e7f3ff;
-            border: 1px solid #b3d9ff;
-        }
-        .tunnel-status.active {
-            background: #d4edda;
-            border-color: #c3e6cb;
-        }
-        .tunnel-status.error {
-            background: #f8d7da;
-            border-color: #f5c6cb;
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>🚇 Tunnel Server</h1>
-        
-        <form hx-post="/api/tunnels" hx-target="#result" hx-swap="innerHTML">
-            <div class="form-group">
-                <label for="subdomain">Subdomain:</label>
-                <input type="text" id="subdomain" name="subdomain" placeholder="myapp" required>
-            </div>
-            <div class="form-group">
-                <label for="localPort">Local Port:</label>
-                <input type="number" id="localPort" name="localPort" placeholder="3000" required>
-            </div>
-            <button type="submit">Create Tunnel</button>
-        </form>
-        
-        <div id="result"></div>
-        
-        <div class="tunnel-list">
-            <h3>Active Tunnels</h3>
-            <div id="tunnels" hx-get="/api/tunnels" hx-trigger="load, every 2s">
-                Loading...
-            </div>
-        </div>
-        
-        <div id="tunnel-status" class="tunnel-status">
-            <strong>Tunnel Status:</strong> <span id="tunnel-status-text">No active tunnels</span>
-        </div>
-    </div>
-
-    <script>
-        // WebSocket connection for real-time updates
-        const ws = new WebSocket('ws://' + window.location.host + '/ws');
-        
-        ws.onmessage = function(event) {
-            const data = JSON.parse(event.data);
-            if (data.type === 'tunnel_update') {
-                htmx.trigger('#tunnels', 'htmx:trigger');
-            }
-        };
-        
-        ws.onopen = function() {
-            console.log('WebSocket connected');
-        };
-        
-        ws.onclose = function() {
-            console.log('WebSocket disconnected');
-        };
-        
-        // Tunnel management with pure JavaScript
-        const tunnelConnections = new Map();
-        
-        function startTunnelFromBrowser(subdomain, localPort) {
-            try {
-                // Create a unique tunnel ID
-                const tunnelId = subdomain + '_' + localPort + '_' + Date.now();
-                console.log('🚀 [TUNNEL START] Starting tunnel for', subdomain, 'on port', localPort);
-                console.log('🆔 [TUNNEL START] Tunnel ID:', tunnelId);
-                
-                // Connect directly to the tunnel subdomain
-                const tunnelUrl = 'ws://' + subdomain + '.' + window.location.host;
-                console.log('🔌 [TUNNEL START] Connecting to tunnel server:', tunnelUrl);
-                const tunnelWs = new WebSocket(tunnelUrl);
-                
-                tunnelWs.onopen = function() {
-                    console.log('✅ [TUNNEL START] Tunnel WebSocket connected for', subdomain);
-                    
-                    // Store the connection
-                    tunnelConnections.set(tunnelId, {
-                        ws: tunnelWs,
-                        subdomain: subdomain,
-                        localPort: localPort,
-                        startTime: new Date(),
-                        localWs: null
-                    });
-                    console.log('💾 [TUNNEL START] Connection stored in tunnelConnections');
-                    
-                    // Start the tunnel by sending a message to the server
-                    const startMessage = {
-                        type: 'tunnel_start',
-                        localPort: localPort,
-                        tunnelId: tunnelId
-                    };
-                    console.log('📤 [TUNNEL START] Sending start message:', startMessage);
-                    tunnelWs.send(JSON.stringify(startMessage));
-                    
-                    alert('Tunnel started! Your local service on port ' + localPort + ' is now accessible at ' + subdomain + '.' + window.location.host);
-                };
-                
-                tunnelWs.onmessage = function(event) {
-                    console.log('📨 [TUNNEL] Message received from server:', event.data);
-                    
-                    try {
-                        const data = JSON.parse(event.data);
-                        console.log('📋 [TUNNEL] Parsed message type:', data.type);
-                        
-                        if (data.type === 'tunnel_ready') {
-                            console.log('✅ [TUNNEL] Tunnel is ready for connections');
-                        } else if (data.type === 'connect_to_localhost') {
-                            console.log('🔗 [TUNNEL] Server wants browser to connect to localhost port', data.port);
-                            // Connect to localhost from browser
-                            connectToLocalhost(tunnelId, data.port);
-                        } else if (data.type === 'http_request') {
-                            console.log('🌐 [TUNNEL] Server wants browser to make HTTP request');
-                            // Handle HTTP request from server
-                            handleHttpRequest(tunnelId, data);
-                        } else if (data.type === 'error') {
-                            console.error('❌ [TUNNEL] Server error:', data.message);
-                            alert('Tunnel error: ' + data.message);
-                        } else {
-                            console.log('ℹ️ [TUNNEL] Unknown message type:', data.type);
-                        }
-                    } catch (e) {
-                        // Handle binary data or non-JSON messages
-                        console.log('📦 [TUNNEL] Received binary/non-JSON data:', event.data);
-                    }
-                };
-                
-                tunnelWs.onclose = function() {
-                    console.log('🔌 [TUNNEL] WebSocket closed for', subdomain);
-                    console.log('🗑️ [TUNNEL] Removing connection from tunnelConnections');
-                    tunnelConnections.delete(tunnelId);
-                };
-                
-                tunnelWs.onerror = function(error) {
-                    console.error('❌ [TUNNEL] WebSocket error:', error);
-                    console.error('💥 [TUNNEL] Error details:', error.message);
-                    alert('Error connecting to tunnel. Make sure your local service is running on port ' + localPort);
-                };
-                
-            } catch (error) {
-                console.error('💥 [TUNNEL] Error starting tunnel:', error);
-                console.error('🚫 [TUNNEL] Error details:', error.message);
-                alert('Error starting tunnel: ' + error.message);
-            }
-        }
-        
-        function connectToLocalhost(tunnelId, port) {
-            const connection = tunnelConnections.get(tunnelId);
-            if (!connection) {
-                console.error('❌ [LOCALHOST] Tunnel connection not found:', tunnelId);
-                return;
-            }
-            
-            try {
-                console.log('🔗 [LOCALHOST] Attempting to connect to localhost port', port);
-                // Connect to localhost from browser
-                const localWs = new WebSocket('ws://localhost:' + port);
-                
-                localWs.onopen = function() {
-                    console.log('✅ [LOCALHOST] Connected to localhost port', port);
-                    connection.localWs = localWs;
-                    
-                    // Set up data forwarding between tunnel and localhost
-                    localWs.onmessage = function(event) {
-                        console.log('📤 [LOCALHOST] Forwarding data from localhost to tunnel server');
-                        connection.ws.send(event.data);
-                    };
-                    
-                    connection.ws.onmessage = function(event) {
-                        // Forward data from tunnel server to localhost
-                        if (connection.localWs && connection.localWs.readyState === WebSocket.OPEN) {
-                            console.log('📥 [LOCALHOST] Forwarding data from tunnel server to localhost');
-                            connection.localWs.send(event.data);
-                        }
-                    };
-                };
-                
-                localWs.onclose = function() {
-                    console.log('🔌 [LOCALHOST] WebSocket closed for port', port);
-                    connection.localWs = null;
-                };
-                
-                localWs.onerror = function(error) {
-                    console.error('❌ [LOCALHOST] WebSocket error:', error);
-                    alert('Error connecting to localhost port ' + port + '. Make sure your local service supports WebSocket connections.');
-                };
-                
-            } catch (error) {
-                console.error('💥 [LOCALHOST] Error connecting to localhost:', error);
-                alert('Error connecting to localhost port ' + port + ': ' + error.message);
-            }
-        }
-        
-        function handleHttpRequest(tunnelId, requestData) {
-            const connection = tunnelConnections.get(tunnelId);
-            if (!connection) {
-                console.error('❌ Tunnel connection not found:', tunnelId);
-                return;
-            }
-            
-            try {
-                // Make HTTP request to localhost
-                const url = 'http://localhost:' + connection.localPort + requestData.path + 
-                           (requestData.query ? '?' + requestData.query : '');
-                
-                console.log('🌐 [HTTP PROXY] Received request from tunnel server:');
-                console.log('   📤 Method:', requestData.method);
-                console.log('   🎯 Path:', requestData.path);
-                console.log('   ❓ Query:', requestData.query || '(none)');
-                console.log('   📋 Headers:', requestData.headers);
-                console.log('   🔗 Target URL:', url);
-                console.log('   🔢 Local Port from connection:', connection.localPort);
-                
-                fetch(url, {
-                    method: requestData.method,
-                    headers: requestData.headers,
-                    body: requestData.body || undefined
-                })
-                .then(response => {
-                    console.log('📥 [HTTP PROXY] Response received from localhost:');
-                    console.log('   📊 Status:', response.status, response.statusText);
-                    console.log('   📋 Response Headers:', Object.fromEntries(response.headers.entries()));
-                    
-                    // Get response body first
-                    response.text().then(body => {
-                        console.log('📄 [HTTP PROXY] Response body length:', body.length, 'characters');
-                        console.log('📄 [HTTP PROXY] Response body preview:', body.substring(0, 200) + (body.length > 200 ? '...' : ''));
-                        
-                        // Send response back to tunnel server
-                        const responseData = {
-                            type: 'http_response',
-                            request_id: requestData.request_id,
-                            status: response.status,
-                            statusText: response.statusText,
-                            headers: Object.fromEntries(response.headers.entries()),
-                            body: body
-                        };
-                        
-                        connection.ws.send(JSON.stringify(responseData));
-                        console.log('✅ [HTTP PROXY] Response sent back to tunnel server');
-                        console.log('🔄 [HTTP PROXY] Request cycle complete');
-                    });
-                })
-                .catch(error => {
-                    console.error('❌ [HTTP PROXY] Request failed:', error);
-                    console.error('   🚫 Error details:', error.message);
-                    
-                    // Send error response back to tunnel server
-                    const errorResponse = {
-                        type: 'http_error',
-                        request_id: requestData.request_id,
-                        error: error.message
-                    };
-                    connection.ws.send(JSON.stringify(errorResponse));
-                    console.log('📤 [HTTP PROXY] Error response sent to tunnel server');
-                });
-                
-            } catch (error) {
-                console.error('💥 [HTTP PROXY] Unexpected error:', error);
-            }
-        }
-        
-        function stopTunnel(tunnelId) {
-            const connection = tunnelConnections.get(tunnelId);
-            if (connection) {
-                connection.ws.close();
-                tunnelConnections.delete(tunnelId);
-                console.log('Tunnel stopped:', tunnelId);
-            }
-        }
-        
-        // Update status display
-        function updateTunnelStatus() {
-            const statusElement = document.getElementById('tunnel-status');
-            const statusText = document.getElementById('tunnel-status-text');
-            
-            if (tunnelConnections.size > 0) {
-                statusElement.className = 'tunnel-status active';
-                statusText.textContent = 'Active tunnels: ' + tunnelConnections.size;
-            } else {
-                statusElement.className = 'tunnel-status';
-                statusText.textContent = 'No active tunnels';
-            }
-        }
-        
-        // Update status every 5 seconds
-        setInterval(updateTunnelStatus, 5000);
-        updateTunnelStatus();
-        
-        // Add start tunnel buttons to tunnel items
-        document.addEventListener('htmx:afterSwap', function(event) {
-            if (event.target.id === 'tunnels') {
-                // Add start tunnel functionality to each tunnel item
-                const tunnelItems = event.target.querySelectorAll('.tunnel-item');
-                tunnelItems.forEach(item => {
-                    const subdomain = item.querySelector('strong').textContent;
-                    const localPort = item.querySelector('small').textContent.match(/Local port: (\d+)/)[1];
-                    
-                    // Add start tunnel button if not already present
-                    if (!item.querySelector('.start-tunnel-btn')) {
-                        const startBtn = document.createElement('button');
-                        startBtn.className = 'start-tunnel-btn';
-                        startBtn.textContent = 'Start Tunnel';
-                        startBtn.onclick = () => startTunnelFromBrowser(subdomain, parseInt(localPort));
-                        item.appendChild(startBtn);
-                    }
-                });
-            }
-        });
-    </script>
-</body>
-</html>
-`
-	
 	w.Header().Set("Content-Type", "text/html")
-	fmt.Fprint(w, tmpl)
+	s.homeTemplate.Execute(w, nil)
 }
 
 // CreateTunnelHandler handles tunnel creation
@@ -783,40 +378,11 @@ func (s *Server) handleHTTPTunnel(w http.ResponseWriter, r *http.Request, tunnel
 	if !hasActiveConnection {
 		// No browser connection - return a page that tells user to start tunnel
 		w.Header().Set("Content-Type", "text/html")
-		fmt.Fprintf(w, `
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Tunnel Not Active</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 40px; background: #f0f0f0; }
-        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); text-align: center; }
-        h1 { color: #333; }
-        .info { background: #fff3cd; padding: 15px; border-radius: 4px; margin: 20px 0; border: 1px solid #ffeaa7; }
-        .success { color: #28a745; font-weight: bold; }
-        .button { background: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; margin: 10px; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>🚇 Tunnel Not Active</h1>
-        <div class="info">
-            <p><strong>Subdomain:</strong> %s</p>
-            <p><strong>Local Port:</strong> %d</p>
-            <p>This tunnel is not currently active. You need to start it from the browser.</p>
-        </div>
-        <p>To activate this tunnel:</p>
-        <ol style="text-align: left; max-width: 400px; margin: 0 auto;">
-            <li>Go to <a href="http://localhost:8080">http://localhost:8080</a></li>
-            <li>Find the tunnel for subdomain "%s"</li>
-            <li>Click "Start Tunnel" button</li>
-            <li>Make sure your local service is running on port %d</li>
-        </ol>
-        <a href="http://localhost:8080" class="button">Go to Tunnel Manager</a>
-    </div>
-</body>
-</html>
-`, tunnel.Subdomain, tunnel.LocalPort, tunnel.Subdomain, tunnel.LocalPort)
+		data := InactiveTunnelData{
+			Subdomain: tunnel.Subdomain,
+			LocalPort: tunnel.LocalPort,
+		}
+		s.inactiveTemplate.Execute(w, data)
 		return
 	}
 	

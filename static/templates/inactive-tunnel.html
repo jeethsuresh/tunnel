@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Tunnel Not Active</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background: #f0f0f0; }
+        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); text-align: center; }
+        h1 { color: #333; }
+        .info { background: #fff3cd; padding: 15px; border-radius: 4px; margin: 20px 0; border: 1px solid #ffeaa7; }
+        .success { color: #28a745; font-weight: bold; }
+        .button { background: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; margin: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚇 Tunnel Not Active</h1>
+        <div class="info">
+            <p><strong>Subdomain:</strong> {{.Subdomain}}</p>
+            <p><strong>Local Port:</strong> {{.LocalPort}}</p>
+            <p>This tunnel is not currently active. You need to start it from the browser.</p>
+        </div>
+        <p>To activate this tunnel:</p>
+        <ol style="text-align: left; max-width: 400px; margin: 0 auto;">
+            <li>Go to <a href="http://localhost:8080">http://localhost:8080</a></li>
+            <li>Find the tunnel for subdomain "{{.Subdomain}}"</li>
+            <li>Click "Start Tunnel" button</li>
+            <li>Make sure your local service is running on port {{.LocalPort}}</li>
+        </ol>
+        <a href="http://localhost:8080" class="button">Go to Tunnel Manager</a>
+    </div>
+</body>
+</html>
