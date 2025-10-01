@@ -206,6 +206,10 @@
                     tunnelWs.send(JSON.stringify(startMessage));
                     
                     alert('Tunnel started! Your local service on port ' + localPort + ' is now accessible at ' + subdomain + '.' + window.location.host);
+                    
+                    // Update UI buttons
+                    updateTunnelButtons();
+                    updateTunnelStatus();
                 };
                 
                 tunnelWs.onmessage = function(event) {
@@ -241,6 +245,10 @@
                     console.log('🔌 [TUNNEL] WebSocket closed for', subdomain);
                     console.log('🗑️ [TUNNEL] Removing connection from tunnelConnections');
                     tunnelConnections.delete(tunnelId);
+                    
+                    // Update UI buttons
+                    updateTunnelButtons();
+                    updateTunnelStatus();
                 };
                 
                 tunnelWs.onerror = function(error) {
@@ -375,10 +383,41 @@
         function stopTunnel(tunnelId) {
             const connection = tunnelConnections.get(tunnelId);
             if (connection) {
+                console.log('🛑 [TUNNEL STOP] Stopping tunnel:', tunnelId);
+                
+                // Close local WebSocket connection if it exists
+                if (connection.localWs) {
+                    connection.localWs.close();
+                    console.log('🔌 [TUNNEL STOP] Closed local WebSocket connection');
+                }
+                
+                // Close tunnel WebSocket connection
                 connection.ws.close();
+                console.log('🔌 [TUNNEL STOP] Closed tunnel WebSocket connection');
+                
+                // Remove from connections map
                 tunnelConnections.delete(tunnelId);
-                console.log('Tunnel stopped:', tunnelId);
+                console.log('🗑️ [TUNNEL STOP] Removed tunnel from connections map');
+                
+                // Update UI
+                updateTunnelButtons();
+                updateTunnelStatus();
+                
+                alert('Tunnel stopped successfully!');
+            } else {
+                console.log('⚠️ [TUNNEL STOP] Tunnel not found:', tunnelId);
             }
+        }
+        
+        function stopTunnelBySubdomain(subdomain, localPort) {
+            // Find tunnel by subdomain and localPort
+            for (const [tunnelId, connection] of tunnelConnections.entries()) {
+                if (connection.subdomain === subdomain && connection.localPort === localPort) {
+                    stopTunnel(tunnelId);
+                    return;
+                }
+            }
+            console.log('⚠️ [TUNNEL STOP] No active tunnel found for subdomain:', subdomain, 'port:', localPort);
         }
         
         // Update status display
@@ -395,30 +434,67 @@
             }
         }
         
+        // Update tunnel buttons based on current state
+        function updateTunnelButtons() {
+            const tunnelItems = document.querySelectorAll('.tunnel-item');
+            tunnelItems.forEach(item => {
+                const subdomain = item.querySelector('strong').textContent;
+                const localPort = item.querySelector('small').textContent.match(/Local port: (\d+)/)[1];
+                
+                // Check if this tunnel is currently active
+                const isActive = Array.from(tunnelConnections.values()).some(conn => 
+                    conn.subdomain === subdomain && conn.localPort === parseInt(localPort)
+                );
+                
+                // Remove existing buttons
+                const existingStartBtn = item.querySelector('.start-tunnel-btn');
+                const existingStopBtn = item.querySelector('.stop-tunnel-btn');
+                if (existingStartBtn) existingStartBtn.remove();
+                if (existingStopBtn) existingStopBtn.remove();
+                
+                if (isActive) {
+                    // Add stop button for active tunnel
+                    const stopBtn = document.createElement('button');
+                    stopBtn.className = 'stop-tunnel-btn danger';
+                    stopBtn.textContent = 'Stop Tunnel';
+                    stopBtn.onclick = () => stopTunnelBySubdomain(subdomain, parseInt(localPort));
+                    item.appendChild(stopBtn);
+                } else {
+                    // Add start button for inactive tunnel
+                    const startBtn = document.createElement('button');
+                    startBtn.className = 'start-tunnel-btn';
+                    startBtn.textContent = 'Start Tunnel';
+                    startBtn.onclick = () => startTunnelFromBrowser(subdomain, parseInt(localPort));
+                    item.appendChild(startBtn);
+                }
+            });
+        }
+        
         // Update status every 5 seconds
         setInterval(updateTunnelStatus, 5000);
         updateTunnelStatus();
         
-        // Add start tunnel buttons to tunnel items
+        // Add tunnel buttons to tunnel items when they're loaded
         document.addEventListener('htmx:afterSwap', function(event) {
             if (event.target.id === 'tunnels') {
-                // Add start tunnel functionality to each tunnel item
-                const tunnelItems = event.target.querySelectorAll('.tunnel-item');
-                tunnelItems.forEach(item => {
-                    const subdomain = item.querySelector('strong').textContent;
-                    const localPort = item.querySelector('small').textContent.match(/Local port: (\d+)/)[1];
-                    
-                    // Add start tunnel button if not already present
-                    if (!item.querySelector('.start-tunnel-btn')) {
-                        const startBtn = document.createElement('button');
-                        startBtn.className = 'start-tunnel-btn';
-                        startBtn.textContent = 'Start Tunnel';
-                        startBtn.onclick = () => startTunnelFromBrowser(subdomain, parseInt(localPort));
-                        item.appendChild(startBtn);
-                    }
-                });
+                updateTunnelButtons();
             }
         });
+        
+        // Also update buttons when tunnel connections change
+        const originalSet = Map.prototype.set;
+        Map.prototype.set = function(key, value) {
+            const result = originalSet.call(this, key, value);
+            updateTunnelButtons();
+            return result;
+        };
+        
+        const originalDelete = Map.prototype.delete;
+        Map.prototype.delete = function(key) {
+            const result = originalDelete.call(this, key);
+            updateTunnelButtons();
+            return result;
+        };
     </script>
 </body>
 </html>
