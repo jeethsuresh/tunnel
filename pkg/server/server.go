@@ -8,6 +8,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 	"github.com/rs/cors"
+	"tunnel/pkg/party"
 	"tunnel/pkg/tunnel"
 )
 
@@ -20,28 +21,45 @@ type InactiveTunnelData struct {
 // Server represents the main server
 type Server struct {
 	tunnelManager     *tunnel.Manager
+	partyManager      *party.PartyManager
 	upgrader          websocket.Upgrader
 	domain            string
 	port              string
 	homeTemplate      *template.Template
 	inactiveTemplate  *template.Template
+	partyTemplate     *template.Template
+	partyTabTemplate  *template.Template
 }
 
 // NewServer creates a new server instance
 func NewServer(domain, port string) *Server {
+	log.Printf("Initializing server with domain: %s, port: %s", domain, port)
+	
 	// Load HTML templates
 	homeTemplate, err := template.ParseFiles("static/templates/index.html")
 	if err != nil {
 		log.Fatal("Failed to load home template:", err)
 	}
+	log.Printf("Successfully loaded home template")
 	
 	inactiveTemplate, err := template.ParseFiles("static/templates/inactive-tunnel.html")
 	if err != nil {
 		log.Fatal("Failed to load inactive template:", err)
 	}
+	log.Printf("Successfully loaded inactive tunnel template")
 	
-	return &Server{
-		tunnelManager: tunnel.NewManager(),
+	partyTemplate, err := template.ParseFiles("static/templates/party-tab.html")
+	if err != nil {
+		log.Fatal("Failed to load party template:", err)
+	}
+	log.Printf("Successfully loaded party template")
+	
+	// For now, use the same template for both full page and tab content
+	partyTabTemplate := partyTemplate
+	
+	server := &Server{
+		tunnelManager:    tunnel.NewManager(),
+		partyManager:     party.NewPartyManager(),
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool {
 				return true // Allow all origins for development
@@ -51,7 +69,12 @@ func NewServer(domain, port string) *Server {
 		port:             port,
 		homeTemplate:     homeTemplate,
 		inactiveTemplate: inactiveTemplate,
+		partyTemplate:    partyTemplate,
+		partyTabTemplate: partyTabTemplate,
 	}
+	
+	log.Printf("Server initialized successfully with %d active rooms", len(server.partyManager.GetActiveRooms()))
+	return server
 }
 
 // SetupRoutes configures all the HTTP routes
@@ -66,8 +89,16 @@ func (s *Server) SetupRoutes() *mux.Router {
 	api.HandleFunc("/tunnels", s.CreateTunnelHandler).Methods("POST")
 	api.HandleFunc("/tunnels", s.ListTunnelsHandler).Methods("GET")
 	
-	// WebSocket route
+	// WebSocket routes
 	r.HandleFunc("/ws", s.WebSocketHandler)
+	r.HandleFunc("/ws/party/{roomID}", s.PartyWebSocketHandler)
+	
+	// Party routes
+	r.HandleFunc("/party/{roomID}", s.PartyHandler).Methods("GET")
+	r.HandleFunc("/party-tab", s.PartyTabHandler).Methods("GET")
+	
+	// Tab content routes
+	r.HandleFunc("/tunnel-tab", s.TunnelTabHandler).Methods("GET")
 	
 	// Tunnel subdomain handler - catch all paths for subdomains
 	r.PathPrefix("/").HandlerFunc(s.TunnelHandler).Host("{subdomain}." + s.domain)

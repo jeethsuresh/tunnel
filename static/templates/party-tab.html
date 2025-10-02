@@ -1,0 +1,2666 @@
+<style>
+    .party-container {
+        display: flex;
+        flex-direction: column;
+        height: 500px;
+        border: 1px solid #e9ecef;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .party-header {
+        padding: 15px 20px;
+        border-bottom: 1px solid #e9ecef;
+        background: #f8f9fa;
+    }
+
+    .party-header h2 {
+        margin: 0 0 10px 0;
+        color: #333;
+        font-size: 18px;
+    }
+
+    .room-url {
+        background: #e9ecef;
+        padding: 8px 10px;
+        border-radius: 4px;
+        font-family: monospace;
+        font-size: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .copy-btn {
+        background: #007bff;
+        color: white;
+        border: none;
+        padding: 4px 8px;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 11px;
+    }
+
+    .copy-btn:hover {
+        background: #0056b3;
+    }
+
+    .party-main {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+    }
+
+    .chat-area {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid #e9ecef;
+    }
+
+    .messages-container {
+        flex: 1;
+        overflow-y: auto;
+        padding: 15px;
+        background: white;
+        max-height: 300px;
+    }
+
+    .message {
+        margin-bottom: 10px;
+        padding: 8px;
+        border-radius: 6px;
+        background: #f8f9fa;
+    }
+
+    .message.own {
+        background: #007bff;
+        color: white;
+        margin-left: 20%;
+    }
+
+    .message.system {
+        background: #fff3cd;
+        color: #856404;
+        text-align: center;
+        font-style: italic;
+    }
+
+    .message-header {
+        font-size: 11px;
+        opacity: 0.7;
+        margin-bottom: 3px;
+    }
+
+    .message-content {
+        font-size: 13px;
+        line-height: 1.3;
+    }
+
+    .chat-input {
+        padding: 15px;
+        border-top: 1px solid #e9ecef;
+        background: #f8f9fa;
+    }
+
+    .input-group {
+        display: flex;
+        gap: 8px;
+    }
+
+    .message-input {
+        flex: 1;
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 13px;
+    }
+
+    .send-btn {
+        background: #28a745;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+    }
+
+    .send-btn:hover {
+        background: #218838;
+    }
+
+    .send-btn:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+    }
+
+    .participants-panel {
+        width: 200px;
+        background: #f8f9fa;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .participants-header {
+        padding: 12px;
+        border-bottom: 1px solid #e9ecef;
+        font-weight: 600;
+        color: #333;
+        font-size: 13px;
+    }
+
+    .participants-list {
+        flex: 1;
+        padding: 12px;
+        overflow-y: auto;
+        max-height: 150px;
+    }
+
+    .participant {
+        display: flex;
+        align-items: center;
+        padding: 6px 0;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    .participant:last-child {
+        border-bottom: none;
+    }
+
+    .participant-status {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #28a745;
+        margin-right: 8px;
+    }
+
+    .participant-status.offline {
+        background: #dc3545;
+    }
+
+    .participant-status.typing {
+        background: #ffc107;
+        animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+        0% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.5;
+        }
+
+        100% {
+            opacity: 1;
+        }
+    }
+
+    .typing-indicator {
+        color: #ffc107;
+        font-weight: bold;
+        animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+
+        0%,
+        50% {
+            opacity: 1;
+        }
+
+        51%,
+        100% {
+            opacity: 0;
+        }
+    }
+
+    .participant-name {
+        font-size: 12px;
+        color: #333;
+    }
+
+    .media-controls {
+        padding: 12px;
+        border-top: 1px solid #e9ecef;
+    }
+
+    .media-btn {
+        width: 100%;
+        margin-bottom: 8px;
+        padding: 8px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+    }
+
+    .voice-btn {
+        background: #17a2b8;
+        color: white;
+    }
+
+    .voice-btn:hover {
+        background: #138496;
+    }
+
+    .video-btn {
+        background: #6f42c1;
+        color: white;
+    }
+
+    .video-btn:hover {
+        background: #5a32a3;
+    }
+
+    .screen-btn {
+        background: #fd7e14;
+        color: white;
+    }
+
+    .screen-btn:hover {
+        background: #e8650e;
+    }
+
+    .media-btn.active {
+        opacity: 0.8;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .media-btn.muted {
+        background: #dc3545;
+    }
+
+    .media-btn.muted:hover {
+        background: #c82333;
+    }
+
+    .call-notification {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: #007bff;
+        color: white;
+        padding: 15px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        z-index: 1000;
+        max-width: 300px;
+    }
+
+    .call-notification h4 {
+        margin: 0 0 10px 0;
+        font-size: 14px;
+    }
+
+    .call-notification p {
+        margin: 0 0 15px 0;
+        font-size: 12px;
+    }
+
+    .call-notification .call-actions {
+        display: flex;
+        gap: 10px;
+    }
+
+    .call-notification button {
+        flex: 1;
+        padding: 8px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+    }
+
+    .accept-call {
+        background: #28a745;
+        color: white;
+    }
+
+    .accept-call:hover {
+        background: #218838;
+    }
+
+    .decline-call {
+        background: #dc3545;
+        color: white;
+    }
+
+    .decline-call:hover {
+        background: #c82333;
+    }
+
+    .audio-indicator {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        background: #28a745;
+        border-radius: 50%;
+        margin-left: 5px;
+        animation: pulse 1s infinite;
+    }
+
+    .audio-indicator.muted {
+        background: #dc3545;
+        animation: none;
+    }
+
+    .media-controls-expanded {
+        display: none;
+        padding: 8px 12px;
+        background: #f8f9fa;
+        border-top: 1px solid #e9ecef;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    .media-controls-expanded.active {
+        display: block;
+    }
+
+    .control-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+
+    .control-row:last-child {
+        margin-bottom: 0;
+    }
+
+    .control-label {
+        font-size: 11px;
+        color: #666;
+        flex: 1;
+    }
+
+    .control-btn {
+        background: #6c757d;
+        color: white;
+        border: none;
+        padding: 4px 8px;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 10px;
+        min-width: 60px;
+    }
+
+    .control-btn:hover {
+        background: #5a6268;
+    }
+
+    .control-btn.active {
+        background: #007bff;
+    }
+
+    .control-btn.muted {
+        background: #dc3545;
+    }
+
+    .connection-status {
+        padding: 8px 15px;
+        background: #d4edda;
+        color: #155724;
+        border-bottom: 1px solid #c3e6cb;
+        text-align: center;
+        font-size: 12px;
+    }
+
+    .connection-status.disconnected {
+        background: #f8d7da;
+        color: #721c24;
+        border-bottom-color: #f5c6cb;
+    }
+
+    .connection-status.connecting {
+        background: #fff3cd;
+        color: #856404;
+        border-bottom-color: #ffeaa7;
+    }
+
+    .participant.current-user {
+        background: #e3f2fd;
+        border-radius: 4px;
+        padding: 4px;
+        margin: 2px 0;
+    }
+
+    .participant.current-user .participant-name {
+        font-weight: 600;
+        color: #1976d2;
+    }
+
+    .message-input:disabled {
+        background: #f5f5f5;
+        cursor: not-allowed;
+    }
+
+    .send-btn:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+    }
+
+    .messages-container {
+        scroll-behavior: smooth;
+        position: relative;
+    }
+
+    .message.grouped {
+        margin-top: 2px;
+    }
+
+    .message.grouped .message-header {
+        display: none;
+    }
+
+    .message-entering {
+        animation: messageSlideIn 0.3s ease-out;
+    }
+
+    @keyframes messageSlideIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .scroll-to-bottom-btn {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        background: #007bff;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        display: none;
+        z-index: 10;
+        font-size: 16px;
+    }
+
+    .scroll-to-bottom-btn:hover {
+        background: #0056b3;
+    }
+
+    .message-content a {
+        color: #007bff;
+        text-decoration: underline;
+    }
+
+    .message.own .message-content a {
+        color: #ffffff;
+    }
+
+    .system-timestamp {
+        font-size: 10px;
+        opacity: 0.7;
+        margin-left: 8px;
+    }
+
+    .message.system-join {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .message.system-leave {
+        background: #f8d7da;
+        color: #721c24;
+    }
+
+    .message.system-error {
+        background: #f8d7da;
+        color: #721c24;
+        border-left: 4px solid #dc3545;
+    }
+
+    .message.system-warning {
+        background: #fff3cd;
+        color: #856404;
+        border-left: 4px solid #ffc107;
+    }
+
+    .message.system-info {
+        background: #d1ecf1;
+        color: #0c5460;
+        border-left: 4px solid #17a2b8;
+    }
+
+    .screen-share-indicator {
+        color: #fd7e14;
+        font-weight: bold;
+        animation: screenSharePulse 2s infinite;
+    }
+
+    @keyframes screenSharePulse {
+
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.6;
+        }
+    }
+
+    .remote-screen-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(0, 0, 0, 0.9);
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .remote-screen-container {
+        position: relative;
+        max-width: 90vw;
+        max-height: 90vh;
+    }
+
+    .remote-screen-video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 8px;
+    }
+
+    .screen-share-controls {
+        position: absolute;
+        top: -50px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: rgba(0, 0, 0, 0.8);
+        padding: 10px 15px;
+        border-radius: 8px 8px 0 0;
+    }
+
+    .screen-share-title {
+        color: white;
+        font-size: 16px;
+        font-weight: bold;
+    }
+
+    .screen-share-buttons {
+        display: flex;
+        gap: 10px;
+    }
+
+    .screen-share-btn {
+        background: rgba(255, 255, 255, 0.2);
+        color: white;
+        border: none;
+        padding: 8px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        transition: background 0.2s;
+    }
+
+    .screen-share-btn:hover {
+        background: rgba(255, 255, 255, 0.3);
+    }
+
+    .screen-share-btn.close {
+        background: rgba(220, 53, 69, 0.8);
+    }
+
+    .screen-share-btn.close:hover {
+        background: rgba(220, 53, 69, 1);
+    }
+
+    @keyframes slideInRight {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+
+    .error-notifications {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 1050;
+        max-width: 400px;
+    }
+
+    .error-notification {
+        background: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin-bottom: 10px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        animation: slideInRight 0.3s ease-out;
+        position: relative;
+    }
+
+    .error-notification.warning {
+        background: #fff3cd;
+        color: #856404;
+        border-color: #ffeaa7;
+    }
+
+    .error-notification.info {
+        background: #d1ecf1;
+        color: #0c5460;
+        border-color: #bee5eb;
+    }
+
+    .error-notification.success {
+        background: #d4edda;
+        color: #155724;
+        border-color: #c3e6cb;
+    }
+
+    .error-notification-title {
+        font-weight: 600;
+        margin-bottom: 4px;
+        font-size: 14px;
+    }
+
+    .error-notification-message {
+        font-size: 13px;
+        line-height: 1.4;
+    }
+
+    .error-notification-close {
+        position: absolute;
+        top: 8px;
+        right: 12px;
+        background: none;
+        border: none;
+        font-size: 18px;
+        cursor: pointer;
+        color: inherit;
+        opacity: 0.7;
+        padding: 0;
+        width: 20px;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .error-notification-close:hover {
+        opacity: 1;
+    }
+
+    .error-notification-actions {
+        margin-top: 8px;
+        display: flex;
+        gap: 8px;
+    }
+
+    .error-notification-btn {
+        background: rgba(0, 0, 0, 0.1);
+        border: 1px solid rgba(0, 0, 0, 0.2);
+        color: inherit;
+        padding: 4px 8px;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 12px;
+    }
+
+    .error-notification-btn:hover {
+        background: rgba(0, 0, 0, 0.2);
+    }
+</style>
+
+<div class="party-container">
+    <div class="party-header">
+        <h2>🎉 Party Chat</h2>
+        <div class="room-url">
+            <span id="room-url-text">{{.RoomURL}}</span>
+            <button class="copy-btn" onclick="copyRoomURL()">Copy Link</button>
+        </div>
+    </div>
+
+    <div id="connection-status" class="connection-status connecting">
+        Click "Join Room" to start chatting...
+    </div>
+
+    <!-- Error notification area -->
+    <div id="error-notifications" class="error-notifications" style="display: none;">
+        <!-- Error messages will be inserted here -->
+    </div>
+
+    <div class="party-main">
+        <div class="chat-area">
+            <div class="messages-container" id="messages" hx-trigger="party:messageAdded from:body" hx-swap="none">
+                <div class="message system">
+                    <div class="message-content">Welcome to the party! Click "Join Room" to start chatting.</div>
+                </div>
+                <button class="scroll-to-bottom-btn" id="scroll-to-bottom-btn" onclick="scrollToBottomManual()"
+                    title="Scroll to bottom">
+                    ↓
+                </button>
+            </div>
+
+            <div class="chat-input">
+                <div class="input-group">
+                    <input type="text" class="message-input" id="message-input" placeholder="Type your message..."
+                        maxlength="500" disabled>
+                    <button class="send-btn" id="send-btn" onclick="sendMessage()" disabled>Send</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="participants-panel">
+            <div class="participants-header">
+                Participants (<span id="participant-count" hx-trigger="party:participantListUpdated from:body"
+                    hx-swap="none">0</span>)
+            </div>
+            <div class="participants-list" id="participants">
+                <!-- Participants will be populated here -->
+            </div>
+
+            <div class="media-controls">
+                <button class="media-btn" onclick="joinRoom()" id="join-btn">
+                    🚪 Join Room
+                </button>
+                <button class="media-btn voice-btn" onclick="toggleVoice()" disabled id="voice-btn">
+                    🎤 Voice Call
+                </button>
+                <button class="media-btn video-btn" onclick="toggleVideo()" disabled id="video-btn">
+                    📹 Video Call
+                </button>
+                <button class="media-btn screen-btn" onclick="toggleScreenShare()" disabled>
+                    🖥️ Share Screen
+                </button>
+            </div>
+
+            <!-- Expanded media controls for active calls -->
+            <div class="media-controls-expanded" id="media-controls-expanded">
+                <div class="control-row">
+                    <span class="control-label">Microphone</span>
+                    <button class="control-btn" onclick="toggleMute()" id="mute-btn">
+                        Mute
+                    </button>
+                </div>
+                <div class="control-row">
+                    <span class="control-label">Camera</span>
+                    <button class="control-btn" onclick="toggleCamera()" id="camera-btn">
+                        Off
+                    </button>
+                </div>
+                <div class="control-row">
+                    <span class="control-label">Volume</span>
+                    <input type="range" min="0" max="100" value="50" id="volume-slider"
+                        onchange="adjustVolume(this.value)" style="width: 60px;">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Load the WebSocket client, WebRTC manager, and message display -->
+<script src="/static/js/party-websocket.js"></script>
+<script src="/static/js/webrtc.js"></script>
+<script src="/static/js/party-messages.js"></script>
+
+<script>
+    // Party chat functionality using enhanced WebSocket client
+    (function () {
+        // Room configuration from server template
+        let roomID = '{{.RoomID}}';
+        let roomURL = '{{.RoomURL}}';
+        let participantName = 'User' + Math.floor(Math.random() * 1000);
+
+        // WebSocket client
+        let wsClient = null;
+
+        // Message display manager
+        let messageDisplay = null;
+
+        // WebRTC manager
+        let webrtcManager = null;
+
+        // Generate a random room ID for demo purposes
+        function generateRoomID() {
+            return 'room-' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // Initialize the chat
+        function initializeChat() {
+            console.log('Initializing chat with room ID:', roomID, 'URL:', roomURL);
+            
+            // Use server-provided room data, fallback to generation if needed
+            if (!roomID || roomID === '') {
+                roomID = generateRoomID();
+                roomURL = window.location.origin + '/party/' + roomID;
+                console.log('Generated fallback room URL:', roomURL);
+                
+                // Update the URL display
+                const urlElement = document.getElementById('room-url-text');
+                if (urlElement) {
+                    urlElement.textContent = roomURL;
+                }
+            }
+
+            // Initialize message display manager
+            messageDisplay = new PartyMessageDisplay('messages', {
+                maxMessages: 500,
+                autoScroll: true,
+                showTimestamps: true,
+                groupMessages: true,
+                animateNewMessages: true
+            });
+
+            // Set current user for message display
+            messageDisplay.setCurrentUser(participantName);
+
+            setupEventListeners();
+        }
+
+        // Join room function
+        window.joinRoom = function () {
+            console.log('Joining room:', roomID);
+            
+            // Ensure we have a room ID (should already be set from server)
+            if (!roomID || roomID === '') {
+                console.warn('No room ID available, generating one');
+                roomID = generateRoomID();
+                roomURL = window.location.origin + '/party/' + roomID;
+                
+                // Update the URL display
+                const urlElement = document.getElementById('room-url-text');
+                if (urlElement) {
+                    urlElement.textContent = roomURL;
+                }
+            }
+
+            // Create WebSocket client with callbacks
+            wsClient = new PartyWebSocketClient(roomID, participantName, {
+                onConnecting: handleConnecting,
+                onConnected: handleConnected,
+                onDisconnected: handleDisconnected,
+                onTextMessage: handleTextMessage,
+                onParticipantJoined: handleParticipantJoined,
+                onParticipantLeft: handleParticipantLeft,
+                onParticipantList: handleParticipantList,
+                onTypingStart: handleTypingStart,
+                onTypingStop: handleTypingStop,
+                onWebRTCMessage: handleWebRTCMessage,
+                onError: handleError,
+                onValidationError: handleValidationError,
+                onRateLimitExceeded: handleRateLimitExceeded,
+                onNetworkLost: handleNetworkLost,
+                onNetworkRestored: handleNetworkRestored,
+                onReconnectScheduled: handleReconnectScheduled,
+                onReconnectFailed: handleReconnectFailed
+            });
+
+            // Connect to the room
+            wsClient.connect();
+
+            // Update join button
+            const joinBtn = document.getElementById('join-btn');
+            joinBtn.textContent = '🔄 Reconnect';
+            joinBtn.onclick = () => {
+                if (wsClient) {
+                    wsClient.connect();
+                }
+            };
+        }
+
+        // WebSocket event handlers
+        function handleConnecting(data) {
+            updateConnectionStatus('connecting', `Connecting to chat room... (attempt ${data.attempt})`);
+        }
+
+        function handleConnected(data) {
+            console.log('Connected to party room:', data.roomID);
+            updateConnectionStatus('connected', 'Connected to chat room');
+            enableChatInput();
+
+            // Initialize WebRTC manager
+            if (WebRTCManager.isSupported()) {
+                // Generate a participant ID (in a real implementation, this would come from the server)
+                const participantId = 'participant_' + Date.now();
+                webrtcManager = new WebRTCManager(wsClient.ws, participantId, participantName);
+
+                // Set up WebRTC event handlers
+                webrtcManager.onRemoteStreamReceived = handleRemoteStreamReceived;
+                webrtcManager.onRemoteStreamRemoved = handleRemoteStreamRemoved;
+                webrtcManager.onConnectionStateChanged = handleConnectionStateChanged;
+                webrtcManager.onScreenShareStarted = handleRemoteScreenShareStarted;
+                webrtcManager.onScreenShareStopped = handleRemoteScreenShareStopped;
+                webrtcManager.onScreenShareEnded = handleScreenShareEnded;
+
+                // Set up error handling
+                setupWebRTCErrorHandling();
+            } else {
+                console.warn('WebRTC not supported in this browser');
+                showErrorNotification(
+                    'WebRTC Not Supported',
+                    'Voice and video calls are not available in this browser. Please use a modern browser like Chrome, Firefox, or Safari.',
+                    'warning',
+                    [{
+                        text: 'Learn More',
+                        action: () => window.open('https://caniuse.com/webrtc', '_blank')
+                    }]
+                );
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('WebRTC not supported - voice/video calls unavailable', 'warning');
+                }
+            }
+        }
+
+        function handleDisconnected(data) {
+            console.log('Disconnected from party room:', data);
+            updateConnectionStatus('disconnected', 'Disconnected from chat room');
+            disableChatInput();
+
+            // Clean up media resources when disconnected
+            cleanupMediaResources();
+        }
+
+        function handleTextMessage(message) {
+            if (messageDisplay) {
+                messageDisplay.addMessage(message);
+            }
+        }
+
+        function handleParticipantJoined(message) {
+            if (messageDisplay) {
+                // Use the enhanced content from the server that includes participant count
+                const content = message.content || `${message.sender_name} joined the chat`;
+                messageDisplay.addSystemMessage(content, 'join');
+            }
+        }
+
+        function handleParticipantLeft(message) {
+            if (messageDisplay) {
+                // Use the enhanced content from the server that includes remaining participant count
+                const content = message.content || `${message.sender_name} left the chat`;
+                messageDisplay.addSystemMessage(content, 'leave');
+            }
+        }
+
+        function handleParticipantList(message) {
+            // Extract participant data from the message
+            const participantData = message.participant_data || {};
+            const participants = participantData.participants || [];
+            const count = participantData.count || 0;
+
+            updateParticipantsDisplay(participants);
+
+            // Trigger HTMX event for participant list update
+            if (window.htmx) {
+                htmx.trigger(document.body, 'party:participantListUpdated', {
+                    participants: participants,
+                    count: count
+                });
+            }
+        }
+
+        function handleTypingStart(message) {
+            if (messageDisplay) {
+                // Don't show typing indicators as system messages, handle in participant list
+                console.log(`${message.sender_name} started typing`);
+            }
+        }
+
+        function handleTypingStop(message) {
+            if (messageDisplay) {
+                // Don't show typing indicators as system messages, handle in participant list
+                console.log(`${message.sender_name} stopped typing`);
+            }
+        }
+
+        function handleWebRTCMessage(message) {
+            // WebRTC messages are handled by the WebRTC manager
+            console.log('WebRTC message received:', message.type);
+
+            // Handle incoming call offers
+            if (message.type === 'webrtc_offer' && message.webrtc_data) {
+                const mediaType = message.webrtc_data.media_type || 'audio';
+                const callerId = message.sender_id;
+                const callerName = message.sender_name || callerId;
+
+                // Store pending call
+                pendingCalls.set(callerId, {
+                    mediaType: mediaType,
+                    callerName: callerName,
+                    offer: message.webrtc_data
+                });
+
+                // Show notification for voice/audio calls
+                if (mediaType === 'audio' || mediaType === 'voice') {
+                    showIncomingCallNotification(callerId, callerName, 'voice');
+                } else if (mediaType === 'video') {
+                    showIncomingCallNotification(callerId, callerName, 'video');
+                }
+            }
+        }
+
+        // WebRTC event handlers
+        function handleRemoteStreamReceived(participantId, stream, isScreenShare) {
+            console.log('Remote stream received from:', participantId, 'isScreenShare:', isScreenShare);
+
+            // Determine stream type
+            const hasVideo = stream.getVideoTracks().length > 0;
+            const hasAudio = stream.getAudioTracks().length > 0;
+
+            let streamType = '';
+            if (isScreenShare) {
+                streamType = 'screen share';
+            } else if (hasVideo && hasAudio) {
+                streamType = 'video call';
+            } else if (hasVideo) {
+                streamType = 'video stream';
+            } else if (hasAudio) {
+                streamType = 'voice call';
+            } else {
+                streamType = 'media stream';
+            }
+
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(`Started receiving ${streamType} from ${participantId}`, 'info');
+            }
+
+            // Display remote stream
+            if (hasVideo) {
+                if (isScreenShare) {
+                    setupRemoteScreenDisplay(participantId, stream);
+                } else {
+                    setupRemoteVideoCall(participantId, stream);
+                }
+            }
+
+            // Update participant indicators
+            if (hasAudio && !isScreenShare) {
+                updateParticipantAudioIndicator(participantId, true, false);
+            }
+
+            if (isScreenShare) {
+                updateParticipantScreenShareIndicator(participantId, true);
+            }
+        }
+
+        function handleRemoteStreamRemoved(participantId) {
+            console.log('Remote stream removed from:', participantId);
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(`Stopped receiving media from ${participantId}`, 'info');
+            }
+
+            // Remove remote video display
+            removeRemoteVideoDisplay(participantId);
+
+            // Remove audio indicator
+            updateParticipantAudioIndicator(participantId, false, false);
+        }
+
+        // Set up remote video display
+        function setupRemoteVideoDisplay(participantId, stream) {
+            // Remove existing video for this participant
+            removeRemoteVideoDisplay(participantId);
+
+            // Determine if this is a screen share stream
+            const videoTracks = stream.getVideoTracks();
+            const isScreenShare = videoTracks.length > 0 &&
+                videoTracks[0].getSettings &&
+                videoTracks[0].getSettings().displaySurface;
+
+            if (isScreenShare) {
+                setupRemoteScreenDisplay(participantId, stream);
+            } else {
+                setupRemoteVideoCall(participantId, stream);
+            }
+        }
+
+        // Set up remote video call display (camera)
+        function setupRemoteVideoCall(participantId, stream) {
+            const remoteVideo = document.createElement('video');
+            remoteVideo.id = `remote-video-${participantId}`;
+            remoteVideo.autoplay = true;
+            remoteVideo.playsInline = true;
+            remoteVideo.srcObject = stream;
+
+            // Style the remote video
+            remoteVideo.style.cssText = `
+                position: fixed;
+                bottom: 20px;
+                left: 20px;
+                width: 200px;
+                height: 150px;
+                border: 2px solid #28a745;
+                border-radius: 8px;
+                background: #000;
+                z-index: 1000;
+                object-fit: cover;
+            `;
+
+            // Add participant label
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `
+                position: absolute;
+                top: 5px;
+                left: 5px;
+                background: rgba(0,0,0,0.7);
+                color: white;
+                padding: 2px 6px;
+                border-radius: 3px;
+                font-size: 10px;
+            `;
+            overlay.textContent = participantId;
+
+            const container = document.createElement('div');
+            container.id = `remote-video-container-${participantId}`;
+            container.style.position = 'relative';
+            container.appendChild(remoteVideo);
+            container.appendChild(overlay);
+
+            document.body.appendChild(container);
+
+            // Adjust position if local video exists
+            const localVideo = document.getElementById('local-video');
+            if (localVideo) {
+                container.style.left = '240px'; // Move right of local video
+            }
+        }
+
+        // Set up remote screen sharing display
+        function setupRemoteScreenDisplay(participantId, stream) {
+            // Remove existing screen display for this participant
+            removeRemoteScreenDisplay(participantId);
+
+            const remoteScreenVideo = document.createElement('video');
+            remoteScreenVideo.id = `remote-screen-${participantId}`;
+            remoteScreenVideo.autoplay = true;
+            remoteScreenVideo.playsInline = true;
+            remoteScreenVideo.srcObject = stream;
+
+            // Style the remote screen video (larger for screen sharing)
+            remoteScreenVideo.style.cssText = `
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                max-width: 80vw;
+                max-height: 80vh;
+                width: auto;
+                height: auto;
+                border: 3px solid #fd7e14;
+                border-radius: 8px;
+                background: #000;
+                z-index: 1001;
+                object-fit: contain;
+                box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            `;
+
+            // Add screen sharing header
+            const header = document.createElement('div');
+            header.style.cssText = `
+                position: absolute;
+                top: -40px;
+                left: 0;
+                right: 0;
+                background: rgba(253, 126, 20, 0.95);
+                color: white;
+                padding: 8px 16px;
+                border-radius: 8px 8px 0 0;
+                font-size: 14px;
+                font-weight: bold;
+                text-align: center;
+            `;
+            header.textContent = `${participantId} is sharing their screen`;
+
+            // Add close button
+            const closeButton = document.createElement('button');
+            closeButton.style.cssText = `
+                position: absolute;
+                top: -35px;
+                right: 10px;
+                background: rgba(220, 53, 69, 0.9);
+                color: white;
+                border: none;
+                padding: 6px 10px;
+                border-radius: 4px;
+                font-size: 12px;
+                cursor: pointer;
+                font-weight: bold;
+            `;
+            closeButton.textContent = '✕ Close';
+            closeButton.title = 'Close screen sharing view';
+            closeButton.onclick = () => {
+                removeRemoteScreenDisplay(participantId);
+            };
+
+            // Add fullscreen button
+            const fullscreenButton = document.createElement('button');
+            fullscreenButton.style.cssText = `
+                position: absolute;
+                top: -35px;
+                right: 80px;
+                background: rgba(23, 162, 184, 0.9);
+                color: white;
+                border: none;
+                padding: 6px 10px;
+                border-radius: 4px;
+                font-size: 12px;
+                cursor: pointer;
+                font-weight: bold;
+            `;
+            fullscreenButton.textContent = '⛶ Fullscreen';
+            fullscreenButton.title = 'View in fullscreen';
+            fullscreenButton.onclick = () => {
+                if (remoteScreenVideo.requestFullscreen) {
+                    remoteScreenVideo.requestFullscreen();
+                } else if (remoteScreenVideo.webkitRequestFullscreen) {
+                    remoteScreenVideo.webkitRequestFullscreen();
+                } else if (remoteScreenVideo.msRequestFullscreen) {
+                    remoteScreenVideo.msRequestFullscreen();
+                }
+            };
+
+            // Create backdrop
+            const backdrop = document.createElement('div');
+            backdrop.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100vw;
+                height: 100vh;
+                background: rgba(0, 0, 0, 0.8);
+                z-index: 1000;
+            `;
+            backdrop.onclick = () => {
+                removeRemoteScreenDisplay(participantId);
+            };
+
+            const container = document.createElement('div');
+            container.id = `remote-screen-container-${participantId}`;
+            container.style.position = 'relative';
+            container.appendChild(remoteScreenVideo);
+            container.appendChild(header);
+            container.appendChild(closeButton);
+            container.appendChild(fullscreenButton);
+
+            // Add backdrop first, then container
+            document.body.appendChild(backdrop);
+            document.body.appendChild(container);
+
+            // Add escape key handler
+            const escapeHandler = (event) => {
+                if (event.key === 'Escape') {
+                    removeRemoteScreenDisplay(participantId);
+                    document.removeEventListener('keydown', escapeHandler);
+                }
+            };
+            document.addEventListener('keydown', escapeHandler);
+
+            // Store escape handler for cleanup
+            container.escapeHandler = escapeHandler;
+
+            // Show notification
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(`Now viewing ${participantId}'s screen. Press ESC or click close to exit.`, 'info');
+            }
+        }
+
+        // Remove remote video display
+        function removeRemoteVideoDisplay(participantId) {
+            const container = document.getElementById(`remote-video-container-${participantId}`);
+            if (container && container.parentElement) {
+                container.parentElement.removeChild(container);
+            }
+
+            // Also remove screen display if it exists
+            removeRemoteScreenDisplay(participantId);
+        }
+
+        // Remove remote screen sharing display
+        function removeRemoteScreenDisplay(participantId) {
+            const container = document.getElementById(`remote-screen-container-${participantId}`);
+            if (container) {
+                // Remove escape key handler
+                if (container.escapeHandler) {
+                    document.removeEventListener('keydown', container.escapeHandler);
+                }
+
+                if (container.parentElement) {
+                    container.parentElement.removeChild(container);
+                }
+            }
+
+            // Remove backdrop
+            const backdrop = document.querySelector(`div[style*="position: fixed"][style*="background: rgba(0, 0, 0, 0.8)"]`);
+            if (backdrop && backdrop.parentElement) {
+                backdrop.parentElement.removeChild(backdrop);
+            }
+        }
+
+        function handleConnectionStateChanged(participantId, state) {
+            console.log(`WebRTC connection with ${participantId}:`, state);
+            if (state === 'connected') {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage(`WebRTC connection established with ${participantId}`, 'info');
+                }
+            } else if (state === 'failed' || state === 'closed') {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage(`WebRTC connection with ${participantId} ended`, 'warning');
+                }
+            }
+        }
+
+        function handleError(error) {
+            console.error('WebSocket error:', error);
+
+            // Show user-friendly error notification
+            showErrorNotification(
+                'Connection Error',
+                error.userMessage || 'A connection error occurred',
+                'error',
+                error.type === 'persistent_error' ? [{
+                    text: 'Refresh Page',
+                    action: () => window.location.reload()
+                }] : null
+            );
+
+            if (error.type === 'websocket_error') {
+                updateConnectionStatus('disconnected', 'Connection error - WebSocket endpoint may not be available yet');
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Connection error occurred', 'error');
+                }
+            }
+        }
+
+        function handleValidationError(errorMessage) {
+            showErrorNotification(
+                'Message Error',
+                errorMessage,
+                'warning'
+            );
+        }
+
+        function handleRateLimitExceeded() {
+            showErrorNotification(
+                'Rate Limit Exceeded',
+                'You are sending messages too quickly. Please slow down.',
+                'warning'
+            );
+        }
+
+        function handleNetworkLost() {
+            showErrorNotification(
+                'Network Lost',
+                'Internet connection lost. Trying to reconnect...',
+                'warning'
+            );
+        }
+
+        function handleNetworkRestored() {
+            showErrorNotification(
+                'Network Restored',
+                'Internet connection restored.',
+                'success'
+            );
+        }
+
+        function handleReconnectScheduled(data) {
+            const delaySeconds = Math.round(data.delay / 1000);
+            updateConnectionStatus('connecting', `Reconnecting in ${delaySeconds}s... (${data.attempt}/${data.maxAttempts})`);
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(`Reconnecting in ${delaySeconds} seconds...`, 'info');
+            }
+        }
+
+        function handleReconnectFailed(data) {
+            updateConnectionStatus('disconnected', `Failed to reconnect after ${data.attempts} attempts`);
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(`Failed to reconnect after ${data.attempts} attempts`, 'error');
+            }
+        }
+
+        // Send message with enhanced error handling
+        window.sendMessage = function () {
+            const input = document.getElementById('message-input');
+            const content = input.value.trim();
+
+            if (!content) {
+                return;
+            }
+
+            if (!wsClient || !wsClient.getStatus().isConnected) {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Cannot send message: not connected to chat room', 'error');
+                }
+                return;
+            }
+
+            // Validate message length
+            if (content.length > 500) {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Message too long (max 500 characters)', 'error');
+                }
+                return;
+            }
+
+            // Send message
+            const success = wsClient.sendMessage(content);
+            if (success) {
+                input.value = '';
+            } else {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Message queued for sending when reconnected', 'warning');
+                }
+                input.value = '';
+            }
+        }
+
+        // Manual scroll to bottom function
+        window.scrollToBottomManual = function () {
+            if (messageDisplay) {
+                messageDisplay.scrollToBottom();
+            }
+        }
+
+        // Update connection status with enhanced visual feedback
+        function updateConnectionStatus(status, message) {
+            const statusElement = document.getElementById('connection-status');
+            statusElement.className = 'connection-status ' + status;
+            statusElement.textContent = message;
+
+            if (status === 'connected') {
+                setTimeout(() => {
+                    statusElement.style.display = 'none';
+                }, 3000);
+            } else {
+                statusElement.style.display = 'block';
+            }
+        }
+
+        // Enable chat input
+        function enableChatInput() {
+            document.getElementById('message-input').disabled = false;
+            document.getElementById('send-btn').disabled = false;
+
+            // Enable media buttons (except join button)
+            document.querySelectorAll('.media-btn:not(#join-btn)').forEach(btn => {
+                btn.disabled = false;
+            });
+
+            // Focus on input for better UX
+            document.getElementById('message-input').focus();
+        }
+
+        // Disable chat input
+        function disableChatInput() {
+            document.getElementById('message-input').disabled = true;
+            document.getElementById('send-btn').disabled = true;
+
+            // Disable media buttons (except join button)
+            document.querySelectorAll('.media-btn:not(#join-btn)').forEach(btn => {
+                btn.disabled = true;
+            });
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            const input = document.getElementById('message-input');
+            let typingTimer = null;
+            let isCurrentlyTyping = false;
+
+            // Enter key to send message
+            input.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+
+            // Typing indicator logic
+            input.addEventListener('input', function (e) {
+                const sendBtn = document.getElementById('send-btn');
+                const hasContent = e.target.value.trim().length > 0;
+                const isConnected = wsClient && wsClient.getStatus().isConnected;
+
+                sendBtn.disabled = !hasContent || !isConnected;
+
+                // Handle typing indicators
+                if (isConnected && hasContent) {
+                    // Start typing if not already typing
+                    if (!isCurrentlyTyping) {
+                        isCurrentlyTyping = true;
+                        wsClient.sendTypingStart();
+                    }
+
+                    // Reset the typing timer
+                    clearTimeout(typingTimer);
+                    typingTimer = setTimeout(() => {
+                        if (isCurrentlyTyping) {
+                            isCurrentlyTyping = false;
+                            wsClient.sendTypingStop();
+                        }
+                    }, 2000); // Stop typing after 2 seconds of inactivity
+                } else if (isCurrentlyTyping) {
+                    // Stop typing if input is empty
+                    isCurrentlyTyping = false;
+                    wsClient.sendTypingStop();
+                    clearTimeout(typingTimer);
+                }
+            });
+
+            // Stop typing when input loses focus
+            input.addEventListener('blur', function () {
+                if (isCurrentlyTyping) {
+                    isCurrentlyTyping = false;
+                    wsClient.sendTypingStop();
+                    clearTimeout(typingTimer);
+                }
+            });
+        }
+
+        // Update participants display with enhanced formatting
+        function updateParticipantsDisplay(participants) {
+            const participantsList = document.getElementById('participants');
+            const participantCount = document.getElementById('participant-count');
+
+            participantsList.innerHTML = '';
+            participantCount.textContent = participants.length;
+
+            participants.forEach(participant => {
+                const participantDiv = document.createElement('div');
+                participantDiv.className = 'participant';
+                participantDiv.setAttribute('data-participant-id', participant.id);
+
+                // Highlight current user
+                const isCurrentUser = participant.name === participantName;
+                if (isCurrentUser) {
+                    participantDiv.classList.add('current-user');
+                }
+
+                // Determine status and styling
+                const status = participant.status || 'online';
+                const isTyping = participant.is_typing || false;
+
+                let statusClass = '';
+                let statusText = '';
+
+                if (isTyping) {
+                    statusClass = 'typing';
+                    statusText = 'typing...';
+                } else if (status === 'offline') {
+                    statusClass = 'offline';
+                    statusText = 'offline';
+                } else {
+                    statusClass = 'online';
+                    statusText = 'online';
+                }
+
+                // Format join time and last seen for tooltip
+                const joinTime = participant.joined_at ? new Date(participant.joined_at).toLocaleTimeString() : '';
+                const lastSeen = participant.last_seen ? new Date(participant.last_seen).toLocaleTimeString() : '';
+                const tooltip = `Joined: ${joinTime}${lastSeen ? `, Last seen: ${lastSeen}` : ''}`;
+
+                participantDiv.innerHTML = `
+                    <div class="participant-status ${statusClass}" title="${tooltip}"></div>
+                    <div class="participant-name">
+                        ${escapeHtml(participant.name)}${isCurrentUser ? ' (you)' : ''}
+                        ${isTyping ? '<span class="typing-indicator">...</span>' : ''}
+                    </div>
+                `;
+                participantsList.appendChild(participantDiv);
+            });
+        }
+
+        // Copy room URL with enhanced feedback
+        window.copyRoomURL = function () {
+            if (roomURL) {
+                navigator.clipboard.writeText(roomURL).then(() => {
+                    const btn = document.querySelector('.copy-btn');
+                    const originalText = btn.textContent;
+                    btn.textContent = 'Copied!';
+                    btn.style.background = '#28a745';
+                    setTimeout(() => {
+                        btn.textContent = originalText;
+                        btn.style.background = '';
+                    }, 2000);
+                }).catch(() => {
+                    // Fallback for browsers that don't support clipboard API
+                    const textArea = document.createElement('textarea');
+                    textArea.value = roomURL;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+
+                    const btn = document.querySelector('.copy-btn');
+                    const originalText = btn.textContent;
+                    btn.textContent = 'Copied!';
+                    setTimeout(() => {
+                        btn.textContent = originalText;
+                    }, 2000);
+                });
+            }
+        }
+
+        // Voice call state management
+        let isVoiceCallActive = false;
+        let isMuted = false;
+        let localAudioStream = null;
+        let audioContext = null;
+        let gainNode = null;
+        let pendingCalls = new Map(); // Track incoming call offers
+
+        // Media control functions with WebRTC integration
+        window.toggleVoice = function () {
+            if (!webrtcManager) {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('WebRTC not available - please join the room first', 'error');
+                }
+                return;
+            }
+
+            if (!WebRTCManager.isSupported()) {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Voice calls not supported in this browser', 'error');
+                }
+                return;
+            }
+
+            if (isVoiceCallActive) {
+                endVoiceCall();
+            } else {
+                startVoiceCall();
+            }
+        }
+
+        // Start voice call
+        function startVoiceCall() {
+            // For now, start audio call with all participants (broadcast)
+            // In a more sophisticated implementation, you'd select specific participants
+            const targetParticipantId = 'broadcast'; // Placeholder for broadcast
+
+            webrtcManager.startAudioCall(targetParticipantId).then(stream => {
+                console.log('Audio call started');
+                localAudioStream = stream;
+                isVoiceCallActive = true;
+
+                // Set up audio context for volume control
+                setupAudioContext(stream);
+
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Voice call started', 'info');
+                }
+
+                // Update UI
+                updateVoiceCallUI(true);
+                showExpandedControls();
+
+            }).catch(error => {
+                console.error('Failed to start voice call:', error);
+                if (messageDisplay) {
+                    let errorMsg = 'Failed to start voice call';
+                    if (error.name === 'NotAllowedError') {
+                        errorMsg = 'Microphone access denied. Please allow microphone access and try again.';
+                    } else if (error.name === 'NotFoundError') {
+                        errorMsg = 'No microphone found. Please connect a microphone and try again.';
+                    } else {
+                        errorMsg += ': ' + error.message;
+                    }
+                    messageDisplay.addSystemMessage(errorMsg, 'error');
+                }
+            });
+        }
+
+        // End voice call
+        function endVoiceCall() {
+            if (webrtcManager) {
+                webrtcManager.stopAudioCall();
+            }
+
+            if (localAudioStream) {
+                localAudioStream.getTracks().forEach(track => track.stop());
+                localAudioStream = null;
+            }
+
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+                gainNode = null;
+            }
+
+            isVoiceCallActive = false;
+            isMuted = false;
+
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage('Voice call ended', 'info');
+            }
+
+            // Update UI
+            updateVoiceCallUI(false);
+            hideExpandedControls();
+        }
+
+        // Set up audio context for volume control
+        function setupAudioContext(stream) {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioContext.createMediaStreamSource(stream);
+                gainNode = audioContext.createGain();
+
+                source.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                // Set initial volume
+                gainNode.gain.value = 0.5;
+            } catch (error) {
+                console.warn('Failed to set up audio context:', error);
+            }
+        }
+
+        // Update voice call UI
+        function updateVoiceCallUI(active) {
+            const voiceBtn = document.getElementById('voice-btn');
+
+            if (active) {
+                voiceBtn.textContent = '🔇 End Voice';
+                voiceBtn.classList.add('active');
+
+                // Add audio indicator to participant list
+                updateParticipantAudioIndicator(participantName, true, isMuted);
+            } else {
+                voiceBtn.textContent = '🎤 Voice Call';
+                voiceBtn.classList.remove('active', 'muted');
+
+                // Remove audio indicator
+                updateParticipantAudioIndicator(participantName, false, false);
+            }
+        }
+
+        // Show/hide expanded controls
+        function showExpandedControls() {
+            const expandedControls = document.getElementById('media-controls-expanded');
+            expandedControls.classList.add('active');
+
+            // Update mute button state
+            updateMuteButtonState();
+        }
+
+        function hideExpandedControls() {
+            const expandedControls = document.getElementById('media-controls-expanded');
+            expandedControls.classList.remove('active');
+        }
+
+        // Mute/unmute functionality
+        window.toggleMute = function () {
+            if (!isVoiceCallActive || !localAudioStream) {
+                return;
+            }
+
+            isMuted = !isMuted;
+
+            // Mute/unmute audio tracks
+            localAudioStream.getAudioTracks().forEach(track => {
+                track.enabled = !isMuted;
+            });
+
+            // Update UI
+            updateMuteButtonState();
+            updateParticipantAudioIndicator(participantName, true, isMuted);
+
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(isMuted ? 'Microphone muted' : 'Microphone unmuted', 'info');
+            }
+        }
+
+        // Update mute button state
+        function updateMuteButtonState() {
+            const muteBtn = document.getElementById('mute-btn');
+            const voiceBtn = document.getElementById('voice-btn');
+
+            if (isMuted) {
+                muteBtn.textContent = 'Unmute';
+                muteBtn.classList.add('muted');
+                voiceBtn.classList.add('muted');
+            } else {
+                muteBtn.textContent = 'Mute';
+                muteBtn.classList.remove('muted');
+                voiceBtn.classList.remove('muted');
+            }
+        }
+
+        // Adjust volume
+        window.adjustVolume = function (value) {
+            if (gainNode) {
+                gainNode.gain.value = value / 100;
+            }
+        }
+
+        // Update participant audio indicator
+        function updateParticipantAudioIndicator(participantName, hasAudio, isMuted) {
+            const participants = document.querySelectorAll('.participant');
+            participants.forEach(participant => {
+                const nameElement = participant.querySelector('.participant-name');
+                if (nameElement && nameElement.textContent.includes(participantName)) {
+                    // Remove existing indicator
+                    const existingIndicator = participant.querySelector('.audio-indicator');
+                    if (existingIndicator) {
+                        existingIndicator.remove();
+                    }
+
+                    // Add new indicator if needed
+                    if (hasAudio) {
+                        const indicator = document.createElement('span');
+                        indicator.className = 'audio-indicator' + (isMuted ? ' muted' : '');
+                        indicator.title = isMuted ? 'Microphone muted' : 'Microphone active';
+                        nameElement.appendChild(indicator);
+                    }
+                }
+            });
+        }
+
+        // Handle incoming call notifications
+        function showIncomingCallNotification(callerId, callerName, mediaType) {
+            // Remove any existing notifications
+            const existingNotification = document.querySelector('.call-notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+
+            const callNotification = document.createElement('div');
+            callNotification.className = 'call-notification';
+            callNotification.innerHTML = `
+                <h4>📞 Incoming ${mediaType} Call</h4>
+                <p>${escapeHtml(callerName)} is calling you</p>
+                <div class="call-actions">
+                    <button class="accept-call" onclick="acceptIncomingCall('${callerId}', '${mediaType}')">
+                        Accept
+                    </button>
+                    <button class="decline-call" onclick="declineIncomingCall('${callerId}')">
+                        Decline
+                    </button>
+                </div>
+            `;
+
+            document.body.appendChild(callNotification);
+
+            // Auto-remove after 30 seconds
+            setTimeout(() => {
+                if (callNotification.parentNode) {
+                    callNotification.remove();
+                    pendingCalls.delete(callerId);
+                }
+            }, 30000);
+        }
+
+        // Accept incoming call
+        window.acceptIncomingCall = function (callerId, mediaType) {
+            const callNotification = document.querySelector('.call-notification');
+            if (callNotification) {
+                callNotification.remove();
+            }
+
+            if (mediaType === 'audio' || mediaType === 'voice') {
+                if (!isVoiceCallActive) {
+                    startVoiceCall();
+                }
+            } else if (mediaType === 'video') {
+                if (!isVideoCallActive) {
+                    startVideoCall();
+                }
+            }
+
+            pendingCalls.delete(callerId);
+
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(`Accepted ${mediaType} call from ${callerId}`, 'info');
+            }
+        }
+
+        // Decline incoming call
+        window.declineIncomingCall = function (callerId) {
+            const callNotification = document.querySelector('.call-notification');
+            if (callNotification) {
+                callNotification.remove();
+            }
+
+            pendingCalls.delete(callerId);
+
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(`Declined call from ${callerId}`, 'info');
+            }
+        }
+
+        // Video call state management
+        let isVideoCallActive = false;
+        let isCameraOn = false;
+        let localVideoStream = null;
+
+        // Camera toggle functionality
+        window.toggleCamera = function () {
+            if (!isVideoCallActive) {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Start a video call first to control camera', 'warning');
+                }
+                return;
+            }
+
+            if (!localVideoStream) {
+                return;
+            }
+
+            isCameraOn = !isCameraOn;
+
+            // Enable/disable video tracks
+            localVideoStream.getVideoTracks().forEach(track => {
+                track.enabled = isCameraOn;
+            });
+
+            // Update UI
+            updateCameraButtonState();
+
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(isCameraOn ? 'Camera turned on' : 'Camera turned off', 'info');
+            }
+        }
+
+        // Update camera button state
+        function updateCameraButtonState() {
+            const cameraBtn = document.getElementById('camera-btn');
+
+            if (isCameraOn) {
+                cameraBtn.textContent = 'On';
+                cameraBtn.classList.add('active');
+            } else {
+                cameraBtn.textContent = 'Off';
+                cameraBtn.classList.remove('active');
+            }
+        }
+
+        window.toggleVideo = function () {
+            if (!webrtcManager) {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('WebRTC not available - please join the room first', 'error');
+                }
+                return;
+            }
+
+            if (!WebRTCManager.isSupported()) {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Video calls not supported in this browser', 'error');
+                }
+                return;
+            }
+
+            if (isVideoCallActive) {
+                endVideoCall();
+            } else {
+                startVideoCall();
+            }
+        }
+
+        // Start video call
+        function startVideoCall() {
+            const targetParticipantId = 'broadcast'; // Placeholder for broadcast
+
+            webrtcManager.startVideoCall(targetParticipantId).then(stream => {
+                console.log('Video call started');
+                localVideoStream = stream;
+                isVideoCallActive = true;
+                isCameraOn = true;
+
+                // Set up local video display
+                setupLocalVideoDisplay(stream);
+
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Video call started', 'info');
+                }
+
+                // Update UI
+                updateVideoCallUI(true);
+                showExpandedControls();
+                updateCameraButtonState();
+
+            }).catch(error => {
+                console.error('Failed to start video call:', error);
+                if (messageDisplay) {
+                    let errorMsg = 'Failed to start video call';
+                    if (error.name === 'NotAllowedError') {
+                        errorMsg = 'Camera/microphone access denied. Please allow access and try again.';
+                    } else if (error.name === 'NotFoundError') {
+                        errorMsg = 'No camera found. Please connect a camera and try again.';
+                    } else {
+                        errorMsg += ': ' + error.message;
+                    }
+                    messageDisplay.addSystemMessage(errorMsg, 'error');
+                }
+            });
+        }
+
+        // End video call
+        function endVideoCall() {
+            if (webrtcManager) {
+                webrtcManager.stopVideoCall();
+            }
+
+            if (localVideoStream) {
+                localVideoStream.getTracks().forEach(track => track.stop());
+                localVideoStream = null;
+            }
+
+            // Remove local video display
+            removeLocalVideoDisplay();
+
+            isVideoCallActive = false;
+            isCameraOn = false;
+
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage('Video call ended', 'info');
+            }
+
+            // Update UI
+            updateVideoCallUI(false);
+
+            // Hide expanded controls if no calls are active
+            if (!isVoiceCallActive) {
+                hideExpandedControls();
+            }
+        }
+
+        // Update video call UI
+        function updateVideoCallUI(active) {
+            const videoBtn = document.getElementById('video-btn');
+
+            if (active) {
+                videoBtn.textContent = '📹 End Video';
+                videoBtn.classList.add('active');
+            } else {
+                videoBtn.textContent = '📹 Video Call';
+                videoBtn.classList.remove('active');
+            }
+        }
+
+        // Set up local video display
+        function setupLocalVideoDisplay(stream) {
+            // Create local video element if it doesn't exist
+            let localVideo = document.getElementById('local-video');
+            if (!localVideo) {
+                localVideo = document.createElement('video');
+                localVideo.id = 'local-video';
+                localVideo.autoplay = true;
+                localVideo.muted = true; // Prevent audio feedback
+                localVideo.playsInline = true;
+                localVideo.style.cssText = `
+                    position: fixed;
+                    bottom: 20px;
+                    right: 20px;
+                    width: 200px;
+                    height: 150px;
+                    border: 2px solid #007bff;
+                    border-radius: 8px;
+                    background: #000;
+                    z-index: 1000;
+                    object-fit: cover;
+                `;
+
+                // Add controls overlay
+                const overlay = document.createElement('div');
+                overlay.style.cssText = `
+                    position: absolute;
+                    top: 5px;
+                    left: 5px;
+                    background: rgba(0,0,0,0.7);
+                    color: white;
+                    padding: 2px 6px;
+                    border-radius: 3px;
+                    font-size: 10px;
+                `;
+                overlay.textContent = 'You';
+
+                const container = document.createElement('div');
+                container.style.position = 'relative';
+                container.appendChild(localVideo);
+                container.appendChild(overlay);
+
+                document.body.appendChild(container);
+            }
+
+            localVideo.srcObject = stream;
+        }
+
+        // Remove local video display
+        function removeLocalVideoDisplay() {
+            const localVideo = document.getElementById('local-video');
+            if (localVideo) {
+                const container = localVideo.parentElement;
+                if (container && container.parentElement) {
+                    container.parentElement.removeChild(container);
+                }
+            }
+        }
+
+        window.toggleScreenShare = function () {
+            if (!webrtcManager) {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('WebRTC not available - please join the room first', 'error');
+                }
+                return;
+            }
+
+            if (!WebRTCManager.isScreenShareSupported()) {
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Screen sharing not supported in this browser', 'error');
+                }
+                return;
+            }
+
+            const screenBtn = document.querySelector('.screen-btn');
+
+            // Check if already screen sharing
+            if (webrtcManager.isScreenSharing()) {
+                // Stop screen sharing
+                webrtcManager.stopScreenShare();
+                updateScreenShareButton(false);
+                removeLocalScreenDisplay();
+                return;
+            }
+
+            // Start screen sharing with all participants (broadcast)
+            const targetParticipantId = 'broadcast';
+
+            // Update button to show loading state
+            screenBtn.textContent = '⏳ Starting...';
+            screenBtn.disabled = true;
+
+            webrtcManager.startScreenShare(targetParticipantId).then(stream => {
+                console.log('Screen sharing started successfully');
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Screen sharing started', 'info');
+                }
+
+                updateScreenShareButton(true);
+
+                // Set up local screen display
+                setupLocalScreenDisplay(stream);
+
+            }).catch(error => {
+                console.error('Failed to start screen sharing:', error);
+
+                let errorMessage = 'Failed to start screen sharing';
+                if (error.message.includes('permission denied')) {
+                    errorMessage = 'Screen sharing permission denied. Please allow screen sharing and try again.';
+                } else if (error.message.includes('cancelled')) {
+                    errorMessage = 'Screen sharing cancelled';
+                } else if (error.message.includes('not supported')) {
+                    errorMessage = 'Screen sharing not supported in this browser';
+                } else {
+                    errorMessage += ': ' + error.message;
+                }
+
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage(errorMessage, 'error');
+                }
+
+                updateScreenShareButton(false);
+            });
+        }
+
+        // Update screen share button state
+        function updateScreenShareButton(isSharing) {
+            const screenBtn = document.querySelector('.screen-btn');
+            screenBtn.disabled = false;
+
+            if (isSharing) {
+                screenBtn.textContent = '🛑 Stop Share';
+                screenBtn.classList.add('active');
+            } else {
+                screenBtn.textContent = '🖥️ Share Screen';
+                screenBtn.classList.remove('active');
+            }
+        }
+
+        // Set up local screen display
+        function setupLocalScreenDisplay(stream) {
+            // Remove existing local screen display
+            removeLocalScreenDisplay();
+
+            const localScreenVideo = document.createElement('video');
+            localScreenVideo.id = 'local-screen-video';
+            localScreenVideo.autoplay = true;
+            localScreenVideo.muted = true; // Mute local screen to avoid feedback
+            localScreenVideo.playsInline = true;
+            localScreenVideo.srcObject = stream;
+
+            // Style the local screen video
+            localScreenVideo.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                width: 300px;
+                height: 200px;
+                border: 2px solid #fd7e14;
+                border-radius: 8px;
+                background: #000;
+                z-index: 1000;
+                object-fit: contain;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            `;
+
+            // Add screen sharing label
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `
+                position: absolute;
+                top: 5px;
+                left: 5px;
+                background: rgba(253, 126, 20, 0.9);
+                color: white;
+                padding: 4px 8px;
+                border-radius: 4px;
+                font-size: 12px;
+                font-weight: bold;
+            `;
+            overlay.textContent = 'Your Screen';
+
+            // Add stop button overlay
+            const stopButton = document.createElement('button');
+            stopButton.style.cssText = `
+                position: absolute;
+                top: 5px;
+                right: 5px;
+                background: rgba(220, 53, 69, 0.9);
+                color: white;
+                border: none;
+                padding: 4px 8px;
+                border-radius: 4px;
+                font-size: 12px;
+                cursor: pointer;
+                font-weight: bold;
+            `;
+            stopButton.textContent = '✕';
+            stopButton.title = 'Stop screen sharing';
+            stopButton.onclick = () => {
+                webrtcManager.stopScreenShare();
+                updateScreenShareButton(false);
+                removeLocalScreenDisplay();
+            };
+
+            const container = document.createElement('div');
+            container.id = 'local-screen-container';
+            container.style.position = 'relative';
+            container.appendChild(localScreenVideo);
+            container.appendChild(overlay);
+            container.appendChild(stopButton);
+
+            document.body.appendChild(container);
+        }
+
+        // Remove local screen display
+        function removeLocalScreenDisplay() {
+            const container = document.getElementById('local-screen-container');
+            if (container && container.parentElement) {
+                container.parentElement.removeChild(container);
+            }
+        }
+
+        // Handle remote screen sharing started
+        function handleRemoteScreenShareStarted(participantId, participantName) {
+            console.log('Remote screen sharing started by:', participantName);
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(`${participantName} started sharing their screen`, 'info');
+            }
+
+            // Add screen sharing indicator to participant list
+            updateParticipantScreenShareIndicator(participantId, true);
+        }
+
+        // Handle remote screen sharing stopped
+        function handleRemoteScreenShareStopped(participantId, participantName) {
+            console.log('Remote screen sharing stopped by:', participantName);
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage(`${participantName} stopped sharing their screen`, 'info');
+            }
+
+            // Remove screen sharing indicator from participant list
+            updateParticipantScreenShareIndicator(participantId, false);
+
+            // Remove remote screen display
+            removeRemoteScreenDisplay(participantId);
+
+            // Show notification if screen was being viewed
+            const screenContainer = document.getElementById(`remote-screen-container-${participantId}`);
+            if (screenContainer) {
+                showScreenShareNotification(`${participantName} stopped sharing their screen`, 'info');
+            }
+        }
+
+        // Handle local screen sharing ended (by browser)
+        function handleScreenShareEnded() {
+            console.log('Local screen sharing ended by browser');
+            if (messageDisplay) {
+                messageDisplay.addSystemMessage('Screen sharing ended', 'info');
+            }
+
+            updateScreenShareButton(false);
+            removeLocalScreenDisplay();
+        }
+
+        // Update participant screen sharing indicator
+        function updateParticipantScreenShareIndicator(participantId, isSharing) {
+            const participantElements = document.querySelectorAll('.participant');
+            participantElements.forEach(element => {
+                const participantIdAttr = element.getAttribute('data-participant-id');
+                if (participantIdAttr === participantId) {
+                    let indicator = element.querySelector('.screen-share-indicator');
+
+                    if (isSharing) {
+                        if (!indicator) {
+                            indicator = document.createElement('span');
+                            indicator.className = 'screen-share-indicator';
+                            indicator.textContent = '🖥️';
+                            indicator.title = 'Sharing screen - click to view';
+                            indicator.style.marginLeft = '5px';
+                            indicator.style.cursor = 'pointer';
+
+                            // Add click handler to view screen share
+                            indicator.onclick = () => {
+                                // If there's an active screen share from this participant, focus on it
+                                const screenContainer = document.getElementById(`remote-screen-container-${participantId}`);
+                                if (screenContainer) {
+                                    screenContainer.scrollIntoView({ behavior: 'smooth' });
+                                } else {
+                                    showScreenShareNotification(`${participantId} is sharing their screen, but the stream is not yet available`, 'info');
+                                }
+                            };
+
+                            element.appendChild(indicator);
+                        }
+                    } else {
+                        if (indicator) {
+                            indicator.remove();
+                        }
+                    }
+                }
+            });
+        }
+
+        // Show screen sharing notification
+        function showScreenShareNotification(message, type = 'info') {
+            // Remove existing notification
+            const existingNotification = document.getElementById('screen-share-notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+
+            const shareNotification = document.createElement('div');
+            shareNotification.id = 'screen-share-notification';
+            shareNotification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: ${type === 'info' ? '#17a2b8' : type === 'error' ? '#dc3545' : '#28a745'};
+                color: white;
+                padding: 12px 16px;
+                border-radius: 8px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                z-index: 1002;
+                max-width: 300px;
+                font-size: 14px;
+                animation: slideInRight 0.3s ease-out;
+            `;
+
+            shareNotification.textContent = message;
+
+            // Add close button
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '×';
+            closeBtn.style.cssText = `
+                background: none;
+                border: none;
+                color: white;
+                font-size: 18px;
+                cursor: pointer;
+                float: right;
+                margin-left: 10px;
+                margin-top: -2px;
+            `;
+            closeBtn.onclick = () => shareNotification.remove();
+
+            shareNotification.appendChild(closeBtn);
+            document.body.appendChild(shareNotification);
+
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (shareNotification.parentElement) {
+                    shareNotification.remove();
+                }
+            }, 5000);
+        }
+
+        // Utility function to escape HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Enhanced cleanup function
+        function cleanupMediaResources() {
+            // Clean up screen sharing
+            if (webrtcManager && webrtcManager.isScreenSharing()) {
+                webrtcManager.stopScreenShare();
+                updateScreenShareButton(false);
+                removeLocalScreenDisplay();
+            }
+
+            // Remove all remote screen displays
+            const remoteScreenContainers = document.querySelectorAll('[id^="remote-screen-container-"]');
+            remoteScreenContainers.forEach(container => {
+                if (container.escapeHandler) {
+                    document.removeEventListener('keydown', container.escapeHandler);
+                }
+                container.remove();
+            });
+
+            // Remove screen share notifications
+            const screenNotification = document.getElementById('screen-share-notification');
+            if (screenNotification) {
+                screenNotification.remove();
+            }
+
+            // End active calls
+            if (isVoiceCallActive) {
+                endVoiceCall();
+            }
+            if (isVideoCallActive) {
+                endVideoCall();
+            }
+
+            // Clean up WebRTC manager
+            if (webrtcManager) {
+                webrtcManager.cleanup();
+            }
+
+            // Remove all video elements
+            document.querySelectorAll('[id^="remote-video-container-"]').forEach(container => {
+                if (container.parentElement) {
+                    container.parentElement.removeChild(container);
+                }
+            });
+
+            // Remove call notifications
+            const callNotification = document.querySelector('.call-notification');
+            if (callNotification) {
+                callNotification.remove();
+            }
+
+            // Clear pending calls
+            pendingCalls.clear();
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function () {
+            cleanupMediaResources();
+            if (wsClient) {
+                wsClient.disconnect();
+            }
+        });
+
+        // Error notification system
+        function showErrorNotification(title, message, type = 'error', actions = null) {
+            const container = document.getElementById('error-notifications');
+            if (!container) return;
+
+            // Show container if hidden
+            container.style.display = 'block';
+
+            // Create notification element
+            const errorNotification = document.createElement('div');
+            errorNotification.className = `error-notification ${type}`;
+
+            // Create notification content
+            const titleElement = document.createElement('div');
+            titleElement.className = 'error-notification-title';
+            titleElement.textContent = title;
+
+            const messageElement = document.createElement('div');
+            messageElement.className = 'error-notification-message';
+            messageElement.textContent = message;
+
+            // Create close button
+            const closeButton = document.createElement('button');
+            closeButton.className = 'error-notification-close';
+            closeButton.innerHTML = '×';
+            closeButton.onclick = () => {
+                errorNotification.remove();
+                // Hide container if no more notifications
+                if (container.children.length === 0) {
+                    container.style.display = 'none';
+                }
+            };
+
+            errorNotification.appendChild(titleElement);
+            errorNotification.appendChild(messageElement);
+            errorNotification.appendChild(closeButton);
+
+            // Add action buttons if provided
+            if (actions && actions.length > 0) {
+                const actionsContainer = document.createElement('div');
+                actionsContainer.className = 'error-notification-actions';
+
+                actions.forEach(action => {
+                    const button = document.createElement('button');
+                    button.className = 'error-notification-btn';
+                    button.textContent = action.text;
+                    button.onclick = () => {
+                        if (action.action) action.action();
+                        errorNotification.remove();
+                        if (container.children.length === 0) {
+                            container.style.display = 'none';
+                        }
+                    };
+                    actionsContainer.appendChild(button);
+                });
+
+                errorNotification.appendChild(actionsContainer);
+            }
+
+            // Add to container
+            container.appendChild(errorNotification);
+
+            // Auto-remove after delay (except for error type)
+            if (type !== 'error') {
+                setTimeout(() => {
+                    if (errorNotification.parentNode) {
+                        errorNotification.remove();
+                        if (container.children.length === 0) {
+                            container.style.display = 'none';
+                        }
+                    }
+                }, type === 'success' ? 3000 : 5000);
+            }
+        }
+
+        // WebRTC error handling
+        function setupWebRTCErrorHandling() {
+            if (webrtcManager) {
+                // Set up WebRTC error handlers
+                webrtcManager.onError = (errorInfo) => {
+                    showErrorNotification(
+                        'WebRTC Error',
+                        errorInfo.userMessage,
+                        'error'
+                    );
+                };
+
+                webrtcManager.onWarning = (warningInfo) => {
+                    if (warningInfo.type === 'compatibility') {
+                        const actions = warningInfo.warnings.some(w => w.includes('update')) ? [{
+                            text: 'Learn More',
+                            action: () => window.open('https://caniuse.com/webrtc', '_blank')
+                        }] : null;
+
+                        showErrorNotification(
+                            'Browser Compatibility',
+                            warningInfo.warnings.join(' '),
+                            'warning',
+                            actions
+                        );
+                    }
+                };
+
+                // Show compatibility warnings on initialization
+                webrtcManager.showCompatibilityWarnings();
+            }
+        }
+
+        // Initialize when this tab content loads
+        initializeChat();
+        
+        // Ensure room URL is displayed immediately
+        setTimeout(() => {
+            console.log('Timeout fallback - roomID:', roomID, 'roomURL:', roomURL);
+            if (!roomID || !roomURL) {
+                roomID = generateRoomID();
+                roomURL = window.location.origin + '/party/' + roomID;
+                console.log('Fallback generated URL:', roomURL);
+                
+                const urlElement = document.getElementById('room-url-text');
+                console.log('Fallback URL element:', !!urlElement, 'current text:', urlElement?.textContent);
+                if (urlElement && urlElement.textContent === 'Loading room URL...') {
+                    urlElement.textContent = roomURL;
+                    console.log('Fallback URL updated');
+                }
+            }
+        }, 100);
+        
+        // Initialize the chat when the page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeChat();
+        });
+        
+        // Also initialize immediately in case DOMContentLoaded already fired
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeChat);
+        } else {
+            initializeChat();
+        }
+    })();
+</script>

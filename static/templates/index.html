@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tunnel Server</title>
+    <title>Tunnel & Party Server</title>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            max-width: 800px;
+            max-width: 1000px;
             margin: 0 auto;
             padding: 20px;
             background: #f5f5f5;
@@ -16,13 +16,56 @@
         .container {
             background: white;
             border-radius: 8px;
-            padding: 30px;
+            padding: 0;
             box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            padding: 30px 30px 0 30px;
         }
         h1 {
             color: #333;
-            margin-bottom: 30px;
+            margin-bottom: 20px;
         }
+        
+        /* Tab Navigation Styles */
+        .tab-navigation {
+            display: flex;
+            border-bottom: 1px solid #e9ecef;
+            margin: 0 30px;
+        }
+        .tab-button {
+            background: none;
+            border: none;
+            padding: 15px 25px;
+            cursor: pointer;
+            font-size: 16px;
+            color: #6c757d;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s ease;
+        }
+        .tab-button:hover {
+            color: #495057;
+            background: #f8f9fa;
+        }
+        .tab-button.active {
+            color: #007bff;
+            border-bottom-color: #007bff;
+            background: #f8f9fa;
+        }
+        
+        /* Tab Content Styles */
+        .tab-content {
+            padding: 30px;
+            min-height: 500px;
+        }
+        .tab-pane {
+            display: none;
+        }
+        .tab-pane.active {
+            display: block;
+        }
+        /* Common Form and Button Styles */
         .form-group {
             margin-bottom: 20px;
         }
@@ -37,8 +80,9 @@
             border: 1px solid #ddd;
             border-radius: 4px;
             font-size: 16px;
+            box-sizing: border-box;
         }
-        button {
+        button:not(.tab-button) {
             background: #007bff;
             color: white;
             border: none;
@@ -48,10 +92,10 @@
             font-size: 16px;
             margin-right: 10px;
         }
-        button:hover {
+        button:not(.tab-button):hover {
             background: #0056b3;
         }
-        button:disabled {
+        button:not(.tab-button):disabled {
             background: #ccc;
             cursor: not-allowed;
         }
@@ -61,6 +105,8 @@
         button.danger:hover {
             background: #c82333;
         }
+        
+        /* Tunnel-specific styles */
         .tunnel-list {
             margin-top: 30px;
         }
@@ -121,57 +167,95 @@
 </head>
 <body>
     <div class="container">
-        <h1>🚇 Tunnel Server</h1>
-        
-        <form hx-post="/api/tunnels" hx-target="#result" hx-swap="innerHTML">
-            <div class="form-group">
-                <label for="subdomain">Subdomain:</label>
-                <input type="text" id="subdomain" name="subdomain" placeholder="myapp" required>
-            </div>
-            <div class="form-group">
-                <label for="localPort">Local Port:</label>
-                <input type="number" id="localPort" name="localPort" placeholder="3000" required>
-            </div>
-            <button type="submit">Create Tunnel</button>
-        </form>
-        
-        <div id="result"></div>
-        
-        <div class="tunnel-list">
-            <h3>Active Tunnels</h3>
-            <div id="tunnels" hx-get="/api/tunnels" hx-trigger="load, every 2s">
-                Loading...
-            </div>
+        <div class="header">
+            <h1>🚇 Tunnel & Party Server</h1>
         </div>
         
-        <div id="tunnel-status" class="tunnel-status">
-            <strong>Tunnel Status:</strong> <span id="tunnel-status-text">No active tunnels</span>
+        <!-- Tab Navigation -->
+        <div class="tab-navigation">
+            <button class="tab-button active" onclick="switchTab('tunnel')">🚇 Tunnel</button>
+            <button class="tab-button" onclick="switchTab('party')">💬 Party</button>
+        </div>
+        
+        <!-- Tab Content -->
+        <div class="tab-content">
+            <!-- Tunnel Tab -->
+            <div id="tunnel-tab" class="tab-pane active" 
+                 hx-get="/tunnel-tab" 
+                 hx-trigger="load" 
+                 hx-swap="innerHTML">
+                Loading tunnel interface...
+            </div>
+            
+            <!-- Party Tab -->
+            <div id="party-tab" class="tab-pane" 
+                 hx-get="/party-tab" 
+                 hx-trigger="load once" 
+                 hx-swap="innerHTML">
+                Loading party interface...
+            </div>
         </div>
     </div>
 
     <script>
-        // WebSocket connection for real-time updates
-        const ws = new WebSocket('ws://' + window.location.host + '/ws');
-        
-        ws.onmessage = function(event) {
-            const data = JSON.parse(event.data);
-            if (data.type === 'tunnel_update') {
-                htmx.trigger('#tunnels', 'htmx:trigger');
+        // Tab switching functionality
+        function switchTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // Update tab panes
+            document.querySelectorAll('.tab-pane').forEach(pane => {
+                pane.classList.remove('active');
+            });
+            document.getElementById(tabName + '-tab').classList.add('active');
+            
+            // Trigger HTMX load for the selected tab if not already loaded
+            const targetTab = document.getElementById(tabName + '-tab');
+            if (tabName === 'party' && !targetTab.hasAttribute('data-loaded')) {
+                htmx.trigger(targetTab, 'htmx:trigger');
+                targetTab.setAttribute('data-loaded', 'true');
             }
-        };
+        }
         
-        ws.onopen = function() {
-            console.log('WebSocket connected');
-        };
+        // WebSocket connection for real-time updates (tunnel functionality)
+        let tunnelWs = null;
         
-        ws.onclose = function() {
-            console.log('WebSocket disconnected');
-        };
+        function initializeTunnelWebSocket() {
+            if (tunnelWs && tunnelWs.readyState === WebSocket.OPEN) {
+                return;
+            }
+            
+            tunnelWs = new WebSocket('ws://' + window.location.host + '/ws');
+            
+            tunnelWs.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                if (data.type === 'tunnel_update') {
+                    const tunnelsElement = document.getElementById('tunnels');
+                    if (tunnelsElement) {
+                        htmx.trigger(tunnelsElement, 'htmx:trigger');
+                    }
+                }
+            };
+            
+            tunnelWs.onopen = function() {
+                console.log('Tunnel WebSocket connected');
+            };
+            
+            tunnelWs.onclose = function() {
+                console.log('Tunnel WebSocket disconnected');
+            };
+        }
         
-        // Tunnel management with pure JavaScript
-        const tunnelConnections = new Map();
+        // Initialize tunnel WebSocket when page loads
+        document.addEventListener('DOMContentLoaded', initializeTunnelWebSocket);
         
-        function startTunnelFromBrowser(subdomain, localPort) {
+        // Global tunnel management functions (will be used by tunnel tab)
+        window.tunnelConnections = new Map();
+        
+        window.startTunnelFromBrowser = function(subdomain, localPort) {
             try {
                 // Create a unique tunnel ID
                 const tunnelId = subdomain + '_' + localPort + '_' + Date.now();
@@ -187,7 +271,7 @@
                     console.log('✅ [TUNNEL START] Tunnel WebSocket connected for', subdomain);
                     
                     // Store the connection
-                    tunnelConnections.set(tunnelId, {
+                    window.tunnelConnections.set(tunnelId, {
                         ws: tunnelWs,
                         subdomain: subdomain,
                         localPort: localPort,
@@ -208,8 +292,8 @@
                     alert('Tunnel started! Your local service on port ' + localPort + ' is now accessible at ' + subdomain + '.' + window.location.host);
                     
                     // Update UI buttons
-                    updateTunnelButtons();
-                    updateTunnelStatus();
+                    window.updateTunnelButtons();
+                    window.updateTunnelStatus();
                 };
                 
                 tunnelWs.onmessage = function(event) {
@@ -224,11 +308,11 @@
                         } else if (data.type === 'connect_to_localhost') {
                             console.log('🔗 [TUNNEL] Server wants browser to connect to localhost port', data.port);
                             // Connect to localhost from browser
-                            connectToLocalhost(tunnelId, data.port);
+                            window.connectToLocalhost(tunnelId, data.port);
                         } else if (data.type === 'http_request') {
                             console.log('🌐 [TUNNEL] Server wants browser to make HTTP request');
                             // Handle HTTP request from server
-                            handleHttpRequest(tunnelId, data);
+                            window.handleHttpRequest(tunnelId, data);
                         } else if (data.type === 'error') {
                             console.error('❌ [TUNNEL] Server error:', data.message);
                             alert('Tunnel error: ' + data.message);
@@ -244,11 +328,11 @@
                 tunnelWs.onclose = function() {
                     console.log('🔌 [TUNNEL] WebSocket closed for', subdomain);
                     console.log('🗑️ [TUNNEL] Removing connection from tunnelConnections');
-                    tunnelConnections.delete(tunnelId);
+                    window.tunnelConnections.delete(tunnelId);
                     
                     // Update UI buttons
-                    updateTunnelButtons();
-                    updateTunnelStatus();
+                    window.updateTunnelButtons();
+                    window.updateTunnelStatus();
                 };
                 
                 tunnelWs.onerror = function(error) {
@@ -264,8 +348,8 @@
             }
         }
         
-        function connectToLocalhost(tunnelId, port) {
-            const connection = tunnelConnections.get(tunnelId);
+        window.connectToLocalhost = function(tunnelId, port) {
+            const connection = window.tunnelConnections.get(tunnelId);
             if (!connection) {
                 console.error('❌ [LOCALHOST] Tunnel connection not found:', tunnelId);
                 return;
@@ -311,8 +395,8 @@
             }
         }
         
-        function handleHttpRequest(tunnelId, requestData) {
-            const connection = tunnelConnections.get(tunnelId);
+        window.handleHttpRequest = function(tunnelId, requestData) {
+            const connection = window.tunnelConnections.get(tunnelId);
             if (!connection) {
                 console.error('❌ Tunnel connection not found:', tunnelId);
                 return;
@@ -380,8 +464,8 @@
             }
         }
         
-        function stopTunnel(tunnelId) {
-            const connection = tunnelConnections.get(tunnelId);
+        window.stopTunnel = function(tunnelId) {
+            const connection = window.tunnelConnections.get(tunnelId);
             if (connection) {
                 console.log('🛑 [TUNNEL STOP] Stopping tunnel:', tunnelId);
                 
@@ -396,12 +480,12 @@
                 console.log('🔌 [TUNNEL STOP] Closed tunnel WebSocket connection');
                 
                 // Remove from connections map
-                tunnelConnections.delete(tunnelId);
+                window.tunnelConnections.delete(tunnelId);
                 console.log('🗑️ [TUNNEL STOP] Removed tunnel from connections map');
                 
                 // Update UI
-                updateTunnelButtons();
-                updateTunnelStatus();
+                window.updateTunnelButtons();
+                window.updateTunnelStatus();
                 
                 alert('Tunnel stopped successfully!');
             } else {
@@ -409,11 +493,11 @@
             }
         }
         
-        function stopTunnelBySubdomain(subdomain, localPort) {
+        window.stopTunnelBySubdomain = function(subdomain, localPort) {
             // Find tunnel by subdomain and localPort
-            for (const [tunnelId, connection] of tunnelConnections.entries()) {
+            for (const [tunnelId, connection] of window.tunnelConnections.entries()) {
                 if (connection.subdomain === subdomain && connection.localPort === localPort) {
-                    stopTunnel(tunnelId);
+                    window.stopTunnel(tunnelId);
                     return;
                 }
             }
@@ -421,28 +505,38 @@
         }
         
         // Update status display
-        function updateTunnelStatus() {
+        window.updateTunnelStatus = function() {
             const statusElement = document.getElementById('tunnel-status');
             const statusText = document.getElementById('tunnel-status-text');
             
-            if (tunnelConnections.size > 0) {
-                statusElement.className = 'tunnel-status active';
-                statusText.textContent = 'Active tunnels: ' + tunnelConnections.size;
-            } else {
-                statusElement.className = 'tunnel-status';
-                statusText.textContent = 'No active tunnels';
+            if (statusElement && statusText) {
+                if (window.tunnelConnections.size > 0) {
+                    statusElement.className = 'tunnel-status active';
+                    statusText.textContent = 'Active tunnels: ' + window.tunnelConnections.size;
+                } else {
+                    statusElement.className = 'tunnel-status';
+                    statusText.textContent = 'No active tunnels';
+                }
             }
         }
         
         // Update tunnel buttons based on current state
-        function updateTunnelButtons() {
+        window.updateTunnelButtons = function() {
             const tunnelItems = document.querySelectorAll('.tunnel-item');
             tunnelItems.forEach(item => {
-                const subdomain = item.querySelector('strong').textContent;
-                const localPort = item.querySelector('small').textContent.match(/Local port: (\d+)/)[1];
+                const strongElement = item.querySelector('strong');
+                const smallElement = item.querySelector('small');
+                
+                if (!strongElement || !smallElement) return;
+                
+                const subdomain = strongElement.textContent;
+                const portMatch = smallElement.textContent.match(/Local port: (\d+)/);
+                if (!portMatch) return;
+                
+                const localPort = portMatch[1];
                 
                 // Check if this tunnel is currently active
-                const isActive = Array.from(tunnelConnections.values()).some(conn => 
+                const isActive = Array.from(window.tunnelConnections.values()).some(conn => 
                     conn.subdomain === subdomain && conn.localPort === parseInt(localPort)
                 );
                 
@@ -457,44 +551,29 @@
                     const stopBtn = document.createElement('button');
                     stopBtn.className = 'stop-tunnel-btn danger';
                     stopBtn.textContent = 'Stop Tunnel';
-                    stopBtn.onclick = () => stopTunnelBySubdomain(subdomain, parseInt(localPort));
+                    stopBtn.onclick = () => window.stopTunnelBySubdomain(subdomain, parseInt(localPort));
                     item.appendChild(stopBtn);
                 } else {
                     // Add start button for inactive tunnel
                     const startBtn = document.createElement('button');
                     startBtn.className = 'start-tunnel-btn';
                     startBtn.textContent = 'Start Tunnel';
-                    startBtn.onclick = () => startTunnelFromBrowser(subdomain, parseInt(localPort));
+                    startBtn.onclick = () => window.startTunnelFromBrowser(subdomain, parseInt(localPort));
                     item.appendChild(startBtn);
                 }
             });
         }
         
         // Update status every 5 seconds
-        setInterval(updateTunnelStatus, 5000);
-        updateTunnelStatus();
+        setInterval(window.updateTunnelStatus, 5000);
+        window.updateTunnelStatus();
         
         // Add tunnel buttons to tunnel items when they're loaded
         document.addEventListener('htmx:afterSwap', function(event) {
             if (event.target.id === 'tunnels') {
-                updateTunnelButtons();
+                window.updateTunnelButtons();
             }
         });
-        
-        // Also update buttons when tunnel connections change
-        const originalSet = Map.prototype.set;
-        Map.prototype.set = function(key, value) {
-            const result = originalSet.call(this, key, value);
-            updateTunnelButtons();
-            return result;
-        };
-        
-        const originalDelete = Map.prototype.delete;
-        Map.prototype.delete = function(key) {
-            const result = originalDelete.call(this, key);
-            updateTunnelButtons();
-            return result;
-        };
     </script>
 </body>
 </html>

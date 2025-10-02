@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"strings"
@@ -106,6 +107,25 @@ func (s *Server) TunnelHandler(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Handling HTTP tunnel for subdomain: %s", subdomain)
 		// Handle HTTP request - proxy to local service
 		s.handleHTTPTunnel(w, r, tunnel)
+	}
+}
+
+// TunnelTabHandler serves just the tunnel tab content for HTMX requests
+func (s *Server) TunnelTabHandler(w http.ResponseWriter, r *http.Request) {
+	// Load the tunnel tab template
+	tunnelTabTemplate, err := template.ParseFiles("static/templates/tunnel-tab.html")
+	if err != nil {
+		log.Printf("Error loading tunnel tab template: %v", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	
+	// Render the tunnel tab content
+	w.Header().Set("Content-Type", "text/html")
+	if err := tunnelTabTemplate.Execute(w, nil); err != nil {
+		log.Printf("Error rendering tunnel tab template: %v", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
 	}
 }
 

@@ -1,0 +1,31 @@
+<form hx-post="/api/tunnels" hx-target="#result" hx-swap="innerHTML">
+    <div class="form-group">
+        <label for="subdomain">Subdomain:</label>
+        <input type="text" id="subdomain" name="subdomain" placeholder="myapp" required>
+    </div>
+    <div class="form-group">
+        <label for="localPort">Local Port:</label>
+        <input type="number" id="localPort" name="localPort" placeholder="3000" required>
+    </div>
+    <button type="submit">Create Tunnel</button>
+</form>
+
+<div id="result"></div>
+
+<div class="tunnel-list">
+    <h3>Active Tunnels</h3>
+    <div id="tunnels" hx-get="/api/tunnels" hx-trigger="load, every 2s">
+        Loading...
+    </div>
+</div>
+
+<div id="tunnel-status" class="tunnel-status">
+    <strong>Tunnel Status:</strong> <span id="tunnel-status-text">No active tunnels</span>
+</div>
+
+<script>
+    // Initialize tunnel functionality when this tab loads
+    if (window.updateTunnelStatus) {
+        window.updateTunnelStatus();
+    }
+</script>
