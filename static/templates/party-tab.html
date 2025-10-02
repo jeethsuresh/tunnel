@@ -818,14 +818,66 @@
     </div>
 </div>
 
-<!-- Load the WebSocket client, WebRTC manager, and message display -->
-<script src="/static/js/party-websocket.js"></script>
-<script src="/static/js/webrtc.js"></script>
-<script src="/static/js/party-messages.js"></script>
+<!-- Load JavaScript files if not already loaded -->
+<script>
+    // Check if classes are already loaded (from main page)
+    if (typeof PartyWebSocketClient === 'undefined') {
+        console.log('Loading party chat JavaScript files...');
+        
+        // Load the JavaScript files dynamically
+        const scripts = [
+            '/static/js/party-websocket.js',
+            '/static/js/webrtc.js',
+            '/static/js/party-messages.js'
+        ];
+        
+        let loadedCount = 0;
+        const totalScripts = scripts.length;
+        
+        scripts.forEach(src => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.onload = () => {
+                loadedCount++;
+                console.log(`Loaded ${src} (${loadedCount}/${totalScripts})`);
+                if (loadedCount === totalScripts) {
+                    console.log('All party chat scripts loaded');
+                    // Trigger initialization after all scripts are loaded
+                    if (typeof window.partyScriptsLoaded === 'function') {
+                        window.partyScriptsLoaded();
+                    }
+                }
+            };
+            script.onerror = () => {
+                console.error(`Failed to load ${src}`);
+            };
+            document.head.appendChild(script);
+        });
+    } else {
+        console.log('Party chat JavaScript files already loaded');
+    }
+</script>
 
 <script>
     // Party chat functionality using enhanced WebSocket client
     (function () {
+        // Prevent multiple instances and create namespace
+        if (window.partyChat && window.partyChat.initialized) {
+            console.log('Party chat already initialized, skipping');
+            return;
+        }
+        
+        // Initialize namespace
+        if (!window.partyChat) {
+            window.partyChat = {
+                initialized: false,
+                functions: {}
+            };
+        }
+        
+        // Mark as initialized
+        window.partyChat.initialized = true;
+        
         // Room configuration from server template
         let roomID = '{{.RoomID}}';
         let roomURL = '{{.RoomURL}}';
@@ -849,6 +901,24 @@
         function initializeChat() {
             console.log('Initializing chat with room ID:', roomID, 'URL:', roomURL);
             
+            // Double-check that required classes are available
+            if (typeof PartyMessageDisplay === 'undefined') {
+                console.error('PartyMessageDisplay class still not available during initialization');
+                return;
+            }
+            
+            if (typeof PartyWebSocketClient === 'undefined') {
+                console.error('PartyWebSocketClient class still not available during initialization');
+                return;
+            }
+            
+            // Check that DOM elements are available
+            const messagesContainer = document.getElementById('messages');
+            if (!messagesContainer) {
+                console.error('Messages container not found in DOM');
+                return;
+            }
+            
             // Use server-provided room data, fallback to generation if needed
             if (!roomID || roomID === '') {
                 roomID = generateRoomID();
@@ -863,23 +933,122 @@
             }
 
             // Initialize message display manager
-            messageDisplay = new PartyMessageDisplay('messages', {
-                maxMessages: 500,
-                autoScroll: true,
-                showTimestamps: true,
-                groupMessages: true,
-                animateNewMessages: true
-            });
+            console.log('Creating PartyMessageDisplay instance...');
+            try {
+                messageDisplay = new PartyMessageDisplay('messages', {
+                    maxMessages: 500,
+                    autoScroll: true,
+                    showTimestamps: true,
+                    groupMessages: true,
+                    animateNewMessages: true
+                });
+                console.log('PartyMessageDisplay created successfully:', !!messageDisplay);
+            } catch (error) {
+                console.error('Failed to create PartyMessageDisplay:', error);
+                return;
+            }
 
             // Set current user for message display
             messageDisplay.setCurrentUser(participantName);
+            
+            // Add a test message to verify message display is working
+            console.log('Adding test system message...');
+            messageDisplay.addSystemMessage('Party chat initialized successfully!', 'info');
 
             setupEventListeners();
         }
 
+        // Add page visibility handling for better connection management
+        function handleVisibilityChange() {
+            if (document.hidden) {
+                console.log('Page became hidden, reducing reconnection frequency');
+                // Don't disable reconnections completely, just make them less aggressive
+                if (wsClient) {
+                    wsClient.updateReconnectionSettings({
+                        baseReconnectDelay: 15000, // 15 seconds when hidden
+                        maxReconnectAttempts: 2     // Fewer attempts when hidden
+                    });
+                    
+                    // Update connection status if connected
+                    if (wsClient.isConnected) {
+                        updateConnectionStatus('connected', 'Connected (tab inactive - reduced activity)');
+                    }
+                }
+                
+                // Show a subtle notification
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Tab became inactive - connection activity reduced to save resources', 'info');
+                }
+            } else {
+                console.log('Page became visible, restoring normal reconnection behavior');
+                if (wsClient) {
+                    // Restore normal reconnection behavior
+                    wsClient.updateReconnectionSettings({
+                        baseReconnectDelay: 5000,   // 5 seconds when visible
+                        maxReconnectAttempts: 3     // Normal attempts when visible
+                    });
+                    
+                    // Update connection status if connected
+                    if (wsClient.isConnected) {
+                        updateConnectionStatus('connected', 'Connected to chat room');
+                    }
+                    
+                    // If disconnected and page is now visible, try to reconnect immediately
+                    if (!wsClient.isConnected && !wsClient.isConnecting) {
+                        console.log('Page visible and disconnected, attempting immediate reconnect');
+                        if (messageDisplay) {
+                            messageDisplay.addSystemMessage('Tab became active - reconnecting...', 'info');
+                        }
+                        setTimeout(() => {
+                            if (wsClient && !wsClient.isConnected) {
+                                wsClient.reconnectAttempts = 0; // Reset attempts for immediate reconnect
+                                wsClient.connect();
+                            }
+                        }, 500); // Reduced delay for immediate reconnect
+                    }
+                }
+                
+                // Show welcome back message
+                if (messageDisplay) {
+                    messageDisplay.addSystemMessage('Tab became active - full connection activity restored', 'info');
+                }
+            }
+        }
+
+        // Listen for page visibility changes
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        // Handle page unload to properly close connections
+        window.addEventListener('beforeunload', function() {
+            console.log('Page unloading, closing WebSocket connection');
+            if (wsClient) {
+                wsClient.shouldReconnect = false;
+                wsClient.disconnect();
+            }
+        });
+
         // Join room function
-        window.joinRoom = function () {
+        window.partyChat.functions.joinRoom = window.joinRoom = function () {
             console.log('Joining room:', roomID);
+            
+            // Prevent multiple connections
+            if (wsClient && (wsClient.isConnected || wsClient.isConnecting)) {
+                console.log('Already connected or connecting, ignoring join request');
+                return;
+            }
+            
+            // Prevent rapid successive calls
+            if (window.lastJoinAttempt && Date.now() - window.lastJoinAttempt < 2000) {
+                console.log('Join room called too quickly, ignoring');
+                return;
+            }
+            window.lastJoinAttempt = Date.now();
+            
+            // Disconnect existing client if any
+            if (wsClient) {
+                wsClient.disconnect();
+                wsClient = null;
+            }
             
             // Ensure we have a room ID (should already be set from server)
             if (!roomID || roomID === '') {
@@ -923,6 +1092,8 @@
             joinBtn.textContent = '🔄 Reconnect';
             joinBtn.onclick = () => {
                 if (wsClient) {
+                    console.log('Manual reconnect requested');
+                    wsClient.reconnectAttempts = 0; // Reset attempts for manual reconnect
                     wsClient.connect();
                 }
             };
@@ -930,13 +1101,27 @@
 
         // WebSocket event handlers
         function handleConnecting(data) {
+            console.log('Connecting to party room, attempt:', data.attempt);
             updateConnectionStatus('connecting', `Connecting to chat room... (attempt ${data.attempt})`);
         }
 
         function handleConnected(data) {
             console.log('Connected to party room:', data.roomID);
-            updateConnectionStatus('connected', 'Connected to chat room');
+            const statusMessage = document.hidden 
+                ? 'Connected (tab inactive - reduced activity)'
+                : 'Connected to chat room';
+            updateConnectionStatus('connected', statusMessage);
             enableChatInput();
+            
+            // Track connection stability
+            window.connectionStartTime = Date.now();
+            
+            // Update join button to show reconnect option
+            const joinBtn = document.getElementById('join-btn');
+            if (joinBtn) {
+                joinBtn.textContent = '🔄 Reconnect';
+                joinBtn.disabled = false;
+            }
 
             // Initialize WebRTC manager
             if (WebRTCManager.isSupported()) {
@@ -973,16 +1158,31 @@
 
         function handleDisconnected(data) {
             console.log('Disconnected from party room:', data);
-            updateConnectionStatus('disconnected', 'Disconnected from chat room');
+            updateConnectionStatus('disconnected', data.userMessage || 'Disconnected from chat room');
             disableChatInput();
+
+            // Track connection stability
+            if (window.connectionStartTime) {
+                const connectionDuration = Date.now() - window.connectionStartTime;
+                console.log(`Connection lasted ${Math.round(connectionDuration/1000)} seconds`);
+                
+                // If connection was very short, it might indicate a problem
+                if (connectionDuration < 5000) {
+                    console.warn('Very short connection duration, possible connection issue');
+                }
+            }
 
             // Clean up media resources when disconnected
             cleanupMediaResources();
         }
 
         function handleTextMessage(message) {
+            console.log('handleTextMessage called with:', message);
             if (messageDisplay) {
+                console.log('Adding message to display...');
                 messageDisplay.addMessage(message);
+            } else {
+                console.error('messageDisplay not available in handleTextMessage');
             }
         }
 
@@ -1372,16 +1572,18 @@
         function handleError(error) {
             console.error('WebSocket error:', error);
 
-            // Show user-friendly error notification
-            showErrorNotification(
-                'Connection Error',
-                error.userMessage || 'A connection error occurred',
-                'error',
-                error.type === 'persistent_error' ? [{
-                    text: 'Refresh Page',
-                    action: () => window.location.reload()
-                }] : null
-            );
+            // Don't show error notifications for every connection issue to reduce noise
+            if (error.type !== 'network_error' || error.errorCount <= 3) {
+                showErrorNotification(
+                    'Connection Error',
+                    error.userMessage || 'A connection error occurred',
+                    'error',
+                    error.type === 'persistent_error' ? [{
+                        text: 'Refresh Page',
+                        action: () => window.location.reload()
+                    }] : null
+                );
+            }
 
             if (error.type === 'websocket_error') {
                 updateConnectionStatus('disconnected', 'Connection error - WebSocket endpoint may not be available yet');
@@ -1425,9 +1627,23 @@
 
         function handleReconnectScheduled(data) {
             const delaySeconds = Math.round(data.delay / 1000);
-            updateConnectionStatus('connecting', `Reconnecting in ${delaySeconds}s... (${data.attempt}/${data.maxAttempts})`);
+            const hiddenStatus = document.hidden ? ' (tab inactive)' : '';
+            updateConnectionStatus('connecting', `Reconnecting in ${delaySeconds}s... (${data.attempt}/${data.maxAttempts})${hiddenStatus}`);
+            
             if (messageDisplay) {
-                messageDisplay.addSystemMessage(`Reconnecting in ${delaySeconds} seconds...`, 'info');
+                const reconnectMessage = document.hidden 
+                    ? `Reconnecting in ${delaySeconds} seconds (reduced frequency - tab inactive)...`
+                    : `Reconnecting in ${delaySeconds} seconds...`;
+                messageDisplay.addSystemMessage(reconnectMessage, 'info');
+            }
+            
+            // Show a warning if too many reconnections, but not if page is hidden
+            if (data.attempt >= 3 && !document.hidden) {
+                showErrorNotification(
+                    'Connection Issues',
+                    'Having trouble staying connected. This might be due to network issues or browser settings.',
+                    'warning'
+                );
             }
         }
 
@@ -1439,7 +1655,7 @@
         }
 
         // Send message with enhanced error handling
-        window.sendMessage = function () {
+        window.partyChat.functions.sendMessage = window.sendMessage = function () {
             const input = document.getElementById('message-input');
             const content = input.value.trim();
 
@@ -1475,7 +1691,7 @@
         }
 
         // Manual scroll to bottom function
-        window.scrollToBottomManual = function () {
+        window.partyChat.functions.scrollToBottomManual = window.scrollToBottomManual = function () {
             if (messageDisplay) {
                 messageDisplay.scrollToBottom();
             }
@@ -1630,35 +1846,10 @@
             });
         }
 
-        // Copy room URL with enhanced feedback
-        window.copyRoomURL = function () {
-            if (roomURL) {
-                navigator.clipboard.writeText(roomURL).then(() => {
-                    const btn = document.querySelector('.copy-btn');
-                    const originalText = btn.textContent;
-                    btn.textContent = 'Copied!';
-                    btn.style.background = '#28a745';
-                    setTimeout(() => {
-                        btn.textContent = originalText;
-                        btn.style.background = '';
-                    }, 2000);
-                }).catch(() => {
-                    // Fallback for browsers that don't support clipboard API
-                    const textArea = document.createElement('textarea');
-                    textArea.value = roomURL;
-                    document.body.appendChild(textArea);
-                    textArea.select();
-                    document.execCommand('copy');
-                    document.body.removeChild(textArea);
-
-                    const btn = document.querySelector('.copy-btn');
-                    const originalText = btn.textContent;
-                    btn.textContent = 'Copied!';
-                    setTimeout(() => {
-                        btn.textContent = originalText;
-                    }, 2000);
-                });
-            }
+        // Copy room URL function is now defined globally in the main page
+        // Store reference in party chat namespace for consistency
+        if (window.copyRoomURL) {
+            window.partyChat.functions.copyRoomURL = window.copyRoomURL;
         }
 
         // Voice call state management
@@ -2651,16 +2842,166 @@
             }
         }, 100);
         
-        // Initialize the chat when the page loads
-        document.addEventListener('DOMContentLoaded', function() {
-            initializeChat();
+        // Initialize the chat when the page loads (only once)
+        let initialized = false;
+        let initRetryCount = 0;
+        const maxInitRetries = 50; // 5 seconds max wait time
+        
+        function initializeOnce() {
+            if (!initialized) {
+                initialized = true;
+                console.log('Party chat initializing...');
+                
+                // Wait a bit for DOM to be fully ready when loaded via HTMX
+                setTimeout(() => {
+                    console.log('Party chat DOM check - room-url-text element:', !!document.getElementById('room-url-text'));
+                    console.log('Party chat DOM check - messages element:', !!document.getElementById('messages'));
+                    console.log('Party chat DOM check - join-btn element:', !!document.getElementById('join-btn'));
+                    initializeChat();
+                }, 100);
+            }
+        }
+        
+        function waitForClasses() {
+            initRetryCount++;
+            console.log(`Waiting for JavaScript classes... attempt ${initRetryCount}/${maxInitRetries}`);
+            
+            if (typeof PartyMessageDisplay !== 'undefined' && 
+                typeof PartyWebSocketClient !== 'undefined') {
+                console.log('All required classes are available, initializing...');
+                initializeOnce();
+            } else if (initRetryCount < maxInitRetries) {
+                setTimeout(waitForClasses, 100);
+            } else {
+                console.error('Failed to load required JavaScript classes after maximum retries');
+                alert('Error: Failed to load party chat components. Please refresh the page.');
+            }
+        }
+        
+        // Callback for when scripts are dynamically loaded
+        window.partyScriptsLoaded = function() {
+            console.log('Party scripts loaded callback triggered');
+            initialized = false; // Reset initialization flag
+            initRetryCount = 0;
+            waitForClasses();
+        };
+        
+        // Ensure copyRoomURL function is available (for direct party room access)
+        if (!window.copyRoomURL) {
+            console.log('Defining copyRoomURL function for direct party room access');
+            window.copyRoomURL = function() {
+                console.log('copyRoomURL called');
+                
+                const urlElement = document.getElementById('room-url-text');
+                const urlToCopy = urlElement ? urlElement.textContent.trim() : null;
+                
+                console.log('URL element found:', !!urlElement);
+                console.log('URL to copy:', urlToCopy);
+                
+                if (!urlToCopy || urlToCopy === 'Loading room URL...') {
+                    console.error('No valid room URL available to copy');
+                    alert('Error: No room URL available to copy');
+                    return;
+                }
+                
+                // Try modern clipboard API first
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    console.log('Using Clipboard API');
+                    navigator.clipboard.writeText(urlToCopy).then(() => {
+                        console.log('Copy successful');
+                        showCopyFeedback(true);
+                    }).catch((error) => {
+                        console.error('Clipboard API failed:', error);
+                        fallbackCopy(urlToCopy);
+                    });
+                } else {
+                    console.log('Clipboard API not available, using fallback');
+                    fallbackCopy(urlToCopy);
+                }
+            };
+            
+            // Helper function to show copy feedback
+            function showCopyFeedback(success) {
+                const btn = document.querySelector('.copy-btn');
+                if (btn) {
+                    const originalText = btn.textContent;
+                    const originalBackground = btn.style.background;
+                    
+                    if (success) {
+                        btn.textContent = 'Copied!';
+                        btn.style.background = '#28a745';
+                    } else {
+                        btn.textContent = 'Failed';
+                        btn.style.background = '#dc3545';
+                    }
+                    
+                    setTimeout(() => {
+                        btn.textContent = originalText;
+                        btn.style.background = originalBackground;
+                    }, 2000);
+                }
+            }
+            
+            // Fallback copy method
+            function fallbackCopy(text) {
+                try {
+                    const textArea = document.createElement('textarea');
+                    textArea.value = text;
+                    textArea.style.position = 'fixed';
+                    textArea.style.left = '-999999px';
+                    textArea.style.top = '-999999px';
+                    document.body.appendChild(textArea);
+                    textArea.focus();
+                    textArea.select();
+                    
+                    const successful = document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                    
+                    console.log('Fallback copy result:', successful);
+                    showCopyFeedback(successful);
+                    
+                    if (!successful) {
+                        alert('Failed to copy URL. Please copy manually: ' + text);
+                    }
+                } catch (error) {
+                    console.error('Fallback copy error:', error);
+                    showCopyFeedback(false);
+                    alert('Failed to copy URL. Please copy manually: ' + text);
+                }
+            }
+        } else {
+            console.log('copyRoomURL function already available (from main page)');
+        }
+        
+        // Add event delegation for copy button (in case main page event delegation isn't available)
+        document.addEventListener('click', function(event) {
+            if (event.target && event.target.classList.contains('copy-btn')) {
+                console.log('Copy button clicked via party tab event delegation');
+                event.preventDefault();
+                if (window.copyRoomURL) {
+                    window.copyRoomURL();
+                } else {
+                    console.error('copyRoomURL function not available');
+                    alert('Copy function not available. Please refresh the page.');
+                }
+            }
         });
         
-        // Also initialize immediately in case DOMContentLoaded already fired
+        // Handle both regular page load and HTMX loading
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initializeChat);
+            document.addEventListener('DOMContentLoaded', waitForClasses);
         } else {
-            initializeChat();
+            waitForClasses();
         }
+        
+        // Also handle HTMX after swap event
+        document.addEventListener('htmx:afterSwap', function(event) {
+            if (event.target.id === 'party-tab') {
+                console.log('Party tab loaded via HTMX, waiting for classes...');
+                initialized = false; // Reset for HTMX loading
+                initRetryCount = 0;
+                waitForClasses();
+            }
+        });
     })();
 </script>

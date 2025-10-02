@@ -17,10 +17,11 @@ class PartyWebSocketClient {
         
         // Reconnection logic
         this.reconnectAttempts = 0;
-        this.maxReconnectAttempts = 10;
-        this.baseReconnectDelay = 1000; // 1 second
+        this.maxReconnectAttempts = 3; // Further reduced
+        this.baseReconnectDelay = 5000; // 5 seconds (increased)
         this.maxReconnectDelay = 30000; // 30 seconds
         this.reconnectTimer = null;
+        this.lastReconnectAttempt = 0;
         
         // Error tracking
         this.errorCount = 0;
@@ -39,7 +40,7 @@ class PartyWebSocketClient {
         this.heartbeatInterval = null;
         this.heartbeatTimeout = null;
         this.heartbeatIntervalMs = 30000; // 30 seconds
-        this.heartbeatTimeoutMs = 5000; // 5 seconds
+        this.heartbeatTimeoutMs = 65000; // 65 seconds (longer than server ping interval)
         
         // Bind methods
         this.connect = this.connect.bind(this);
@@ -60,7 +61,14 @@ class PartyWebSocketClient {
      */
     connect() {
         if (this.isConnecting || this.isConnected) {
+            console.log('Already connecting or connected, ignoring connect request');
             return;
+        }
+        
+        // Close any existing connection first
+        if (this.ws && this.ws.readyState !== WebSocket.CLOSED) {
+            console.log('Closing existing connection before reconnecting');
+            this.ws.close();
         }
         
         this.isConnecting = true;
@@ -325,6 +333,7 @@ class PartyWebSocketClient {
     handleMessage(event) {
         try {
             const message = JSON.parse(event.data);
+            console.log('Received WebSocket message:', message.type);
             
             // Reset heartbeat timeout on any message
             this.resetHeartbeatTimeout();
@@ -370,7 +379,7 @@ class PartyWebSocketClient {
      * Handle WebSocket close event
      */
     handleClose(event) {
-        console.log('WebSocket connection closed:', event.code, event.reason);
+        console.log('WebSocket connection closed:', event.code, event.reason, 'wasClean:', event.wasClean);
         
         this.isConnected = false;
         this.isConnecting = false;
@@ -389,8 +398,14 @@ class PartyWebSocketClient {
                 userMessage = 'Page is being refreshed or closed';
                 shouldReconnect = false;
                 break;
+            case 1005: // No status (common when user closes tab)
+                userMessage = 'Connection closed by user';
+                shouldReconnect = false;
+                break;
             case 1006: // Abnormal closure
                 userMessage = 'Connection lost unexpectedly';
+                // Only reconnect if we haven't had too many recent failures
+                shouldReconnect = shouldReconnect && this.reconnectAttempts < 3;
                 break;
             case 1011: // Server error
                 userMessage = 'Server error occurred';
@@ -503,13 +518,11 @@ class PartyWebSocketClient {
     startHeartbeat() {
         this.stopHeartbeat();
         
-        this.heartbeatInterval = setInterval(() => {
-            if (this.isConnected && this.ws) {
-                // Send ping (browser WebSocket API doesn't expose ping/pong directly,
-                // so we rely on the server's ping mechanism)
-                this.resetHeartbeatTimeout();
-            }
-        }, this.heartbeatIntervalMs);
+        // Set initial heartbeat timeout
+        this.resetHeartbeatTimeout();
+        
+        // We don't need a client-side ping interval since the server handles pings
+        // Just reset the timeout whenever we receive any message
     }
     
     /**
@@ -632,6 +645,21 @@ class PartyWebSocketClient {
     }
     
     /**
+     * Update reconnection settings
+     */
+    updateReconnectionSettings(settings) {
+        if (settings.baseReconnectDelay !== undefined) {
+            this.baseReconnectDelay = Math.max(1000, settings.baseReconnectDelay);
+        }
+        if (settings.maxReconnectAttempts !== undefined) {
+            this.maxReconnectAttempts = Math.max(1, settings.maxReconnectAttempts);
+        }
+        if (settings.maxReconnectDelay !== undefined) {
+            this.maxReconnectDelay = Math.max(5000, settings.maxReconnectDelay);
+        }
+    }
+    
+    /**
      * Set up network monitoring
      */
     setupNetworkMonitoring() {
@@ -688,7 +716,16 @@ class PartyWebSocketClient {
             return;
         }
         
+        // Don't reconnect too quickly - wait at least 2 seconds between attempts
+        const timeSinceLastAttempt = Date.now() - (this.lastReconnectAttempt || 0);
+        if (timeSinceLastAttempt < 2000) {
+            console.log('Throttling reconnection attempts');
+            setTimeout(() => this.scheduleReconnect(), 2000 - timeSinceLastAttempt);
+            return;
+        }
+        
         this.reconnectAttempts++;
+        this.lastReconnectAttempt = Date.now();
         
         // Calculate delay with exponential backoff and jitter
         const baseDelay = this.baseReconnectDelay * Math.pow(2, this.reconnectAttempts - 1);

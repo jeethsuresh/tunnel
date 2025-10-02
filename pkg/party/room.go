@@ -53,6 +53,15 @@ func (r *Room) GetParticipant(participantID string) *Participant {
 	return r.Participants[participantID]
 }
 
+// HasParticipant checks if a participant exists in the room
+func (r *Room) HasParticipant(participantID string) bool {
+	r.mutex.RLock()
+	defer r.mutex.RUnlock()
+
+	_, exists := r.Participants[participantID]
+	return exists
+}
+
 // GetParticipants returns a copy of all participants
 func (r *Room) GetParticipants() map[string]*Participant {
 	r.mutex.RLock()

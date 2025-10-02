@@ -5,6 +5,107 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tunnel & Party Server</title>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <!-- Load party chat JavaScript files globally to avoid redeclaration -->
+    <script src="/static/js/party-websocket.js"></script>
+    <script src="/static/js/webrtc.js"></script>
+    <script src="/static/js/party-messages.js"></script>
+    
+    <!-- Global functions for party chat -->
+    <script>
+        // Global copyRoomURL function that works regardless of party chat initialization
+        window.copyRoomURL = function() {
+            console.log('copyRoomURL called');
+            
+            // Try to get URL from the room-url-text element
+            const urlElement = document.getElementById('room-url-text');
+            const urlToCopy = urlElement ? urlElement.textContent.trim() : null;
+            
+            console.log('URL element found:', !!urlElement);
+            console.log('URL to copy:', urlToCopy);
+            
+            if (!urlToCopy || urlToCopy === 'Loading room URL...') {
+                console.error('No valid room URL available to copy');
+                alert('Error: No room URL available to copy');
+                return;
+            }
+            
+            // Try modern clipboard API first
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                console.log('Using Clipboard API');
+                navigator.clipboard.writeText(urlToCopy).then(() => {
+                    console.log('Copy successful');
+                    showCopyFeedback(true);
+                }).catch((error) => {
+                    console.error('Clipboard API failed:', error);
+                    fallbackCopy(urlToCopy);
+                });
+            } else {
+                console.log('Clipboard API not available, using fallback');
+                fallbackCopy(urlToCopy);
+            }
+        };
+        
+        // Helper function to show copy feedback
+        function showCopyFeedback(success) {
+            const btn = document.querySelector('.copy-btn');
+            if (btn) {
+                const originalText = btn.textContent;
+                const originalBackground = btn.style.background;
+                
+                if (success) {
+                    btn.textContent = 'Copied!';
+                    btn.style.background = '#28a745';
+                } else {
+                    btn.textContent = 'Failed';
+                    btn.style.background = '#dc3545';
+                }
+                
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.style.background = originalBackground;
+                }, 2000);
+            }
+        }
+        
+        // Fallback copy method
+        function fallbackCopy(text) {
+            try {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.left = '-999999px';
+                textArea.style.top = '-999999px';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                
+                const successful = document.execCommand('copy');
+                document.body.removeChild(textArea);
+                
+                console.log('Fallback copy result:', successful);
+                showCopyFeedback(successful);
+                
+                if (!successful) {
+                    alert('Failed to copy URL. Please copy manually: ' + text);
+                }
+            } catch (error) {
+                console.error('Fallback copy error:', error);
+                showCopyFeedback(false);
+                alert('Failed to copy URL. Please copy manually: ' + text);
+            }
+        }
+        
+        console.log('Global copyRoomURL function defined');
+        
+        // Also handle clicks via event delegation in case the button is dynamically loaded
+        document.addEventListener('click', function(event) {
+            if (event.target && event.target.classList.contains('copy-btn')) {
+                console.log('Copy button clicked via event delegation');
+                event.preventDefault();
+                copyRoomURL();
+            }
+        });
+    </script>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -190,7 +291,7 @@
             <!-- Party Tab -->
             <div id="party-tab" class="tab-pane" 
                  hx-get="/party-tab" 
-                 hx-trigger="load once" 
+                 hx-trigger="revealed" 
                  hx-swap="innerHTML">
                 Loading party interface...
             </div>
@@ -215,7 +316,8 @@
             // Trigger HTMX load for the selected tab if not already loaded
             const targetTab = document.getElementById(tabName + '-tab');
             if (tabName === 'party' && !targetTab.hasAttribute('data-loaded')) {
-                htmx.trigger(targetTab, 'htmx:trigger');
+                // Use HTMX's revealed trigger by making the tab visible
+                htmx.trigger(targetTab, 'revealed');
                 targetTab.setAttribute('data-loaded', 'true');
             }
         }

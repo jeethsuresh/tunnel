@@ -46,9 +46,14 @@ func (s *Server) PartyHandler(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Party room accessed successfully: %s (participants: %d)", roomID, room.ParticipantCount())
 	
 	// Prepare template data
+	protocol := "http"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		protocol = "https"
+	}
+	
 	data := PartyTabData{
 		RoomID:  roomID,
-		RoomURL: "http://" + r.Host + "/party/" + roomID,
+		RoomURL: protocol + "://" + r.Host + "/party/" + roomID,
 		Domain:  s.domain,
 	}
 	
@@ -65,8 +70,8 @@ func (s *Server) PartyHandler(w http.ResponseWriter, r *http.Request) {
 func (s *Server) PartyTabHandler(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Party tab handler accessed from IP: %s", r.RemoteAddr)
 	
-	// Generate a random room ID for new party sessions
-	roomID := generateRoomID()
+	// Use a default shared room ID so everyone joins the same room
+	roomID := "general-chat"
 	
 	// Create the room
 	room := s.partyManager.GetOrCreateRoom(roomID)
@@ -79,9 +84,14 @@ func (s *Server) PartyTabHandler(w http.ResponseWriter, r *http.Request) {
 	log.Printf("New party tab created successfully with room: %s", roomID)
 	
 	// Prepare template data
+	protocol := "http"
+	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		protocol = "https"
+	}
+	
 	data := PartyTabData{
 		RoomID:  roomID,
-		RoomURL: "http://" + r.Host + "/party/" + roomID,
+		RoomURL: protocol + "://" + r.Host + "/party/" + roomID,
 		Domain:  s.domain,
 	}
 	

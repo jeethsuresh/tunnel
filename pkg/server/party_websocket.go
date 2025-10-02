@@ -168,6 +168,7 @@ func getClientIP(r *http.Request) string {
 // handlePartyWebSocket manages the WebSocket connection for a party participant
 func (s *Server) handlePartyWebSocket(ws *websocket.Conn, room *party.Room, clientIP string) {
 	var participant *party.Participant
+	var cleanupDone bool
 	
 	// Create rate limiter key for this connection
 	rateLimitKey := "msg_" + clientIP
@@ -312,7 +313,8 @@ func (s *Server) handlePartyWebSocket(ws *websocket.Conn, room *party.Room, clie
 			ws.SetWriteDeadline(time.Now().Add(10 * time.Second))
 			if err := ws.WriteMessage(websocket.PingMessage, nil); err != nil {
 				// Connection lost, clean up participant
-				if participant != nil {
+				if participant != nil && !cleanupDone {
+					cleanupDone = true
 					s.handleParticipantLeave(room, participant)
 				}
 				return
@@ -324,7 +326,8 @@ func (s *Server) handlePartyWebSocket(ws *websocket.Conn, room *party.Room, clie
 			}
 		case <-done:
 			// Connection closed, clean up participant
-			if participant != nil {
+			if participant != nil && !cleanupDone {
+				cleanupDone = true
 				s.handleParticipantLeave(room, participant)
 			}
 			return
@@ -376,6 +379,12 @@ func (s *Server) handleParticipantJoin(ws *websocket.Conn, room *party.Room, msg
 // handleParticipantLeave processes a participant leaving the room
 func (s *Server) handleParticipantLeave(room *party.Room, participant *party.Participant) {
 	if participant == nil {
+		return
+	}
+	
+	// Check if participant is still in the room (prevent duplicate leave handling)
+	if !room.HasParticipant(participant.ID) {
+		log.Printf("Participant %s (%s) already left room %s, skipping duplicate leave", participant.Name, participant.ID, room.ID)
 		return
 	}
 	
