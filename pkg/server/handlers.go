@@ -32,7 +32,7 @@ func (s *Server) CreateTunnelHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	
 	// Check if subdomain already exists
-	if s.tunnelManager.GetTunnelBySubdomain(subdomain) != nil {
+	if _, exists := s.tunnelManager.GetTunnelBySubdomain(subdomain); exists {
 		fmt.Fprintf(w, `<div class="error">Subdomain "%s" is already in use</div>`, subdomain)
 		return
 	}
@@ -49,9 +49,9 @@ func (s *Server) CreateTunnelHandler(w http.ResponseWriter, r *http.Request) {
 	`, tunnelURL, localPort)
 }
 
-// ListTunnelsHandler lists all active tunnels
+	// ListTunnelsHandler lists all active tunnels
 func (s *Server) ListTunnelsHandler(w http.ResponseWriter, r *http.Request) {
-	tunnels := s.tunnelManager.GetAllTunnels()
+	tunnels := s.tunnelManager.ListTunnels()
 	
 	if len(tunnels) == 0 {
 		fmt.Fprint(w, "<p>No active tunnels</p>")
@@ -84,8 +84,8 @@ func (s *Server) TunnelHandler(w http.ResponseWriter, r *http.Request) {
 	
 	log.Printf("Tunnel request: host=%s, subdomain=%s, upgrade=%s", host, subdomain, r.Header.Get("Upgrade"))
 	
-	tunnel := s.tunnelManager.GetTunnelBySubdomain(subdomain)
-	if tunnel == nil {
+	tunnel, exists := s.tunnelManager.GetTunnelBySubdomain(subdomain)
+	if !exists {
 		log.Printf("Tunnel not found for subdomain: %s", subdomain)
 		http.Error(w, "Tunnel not found", http.StatusNotFound)
 		return
