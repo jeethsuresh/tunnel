@@ -12,7 +12,7 @@ func main() {
 	// Get configuration from environment variables
 	domain := os.Getenv("TUNNEL_DOMAIN")
 	if domain == "" {
-		domain = "pakfl.at"
+		domain = "167.99.180.4"
 	}
 	
 	port := os.Getenv("TUNNEL_PORT")
