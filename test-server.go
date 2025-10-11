@@ -29,7 +29,7 @@ func getHeadersJSON(r *http.Request) string {
 	return string(jsonBytes)
 }
 
-func main() {
+func maina() {
 	port := "3000"
 	if len(os.Args) > 1 {
 		port = os.Args[1]

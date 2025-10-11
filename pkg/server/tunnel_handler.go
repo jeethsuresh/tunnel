@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"tunnel/pkg/tunnel"
+	"github.com/jeethsuresh/tunnel/pkg/tunnel"
 )
 
 // handleWebSocketTunnel handles WebSocket tunnel connections

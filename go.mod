@@ -1,4 +1,4 @@
-module tunnel
+module github.com/jeethsuresh/tunnel
 
 go 1.21
 

@@ -4,7 +4,7 @@ import (
 	"log"
 	"os"
 
-	"tunnel/pkg/server"
+	"github.com/jeethsuresh/tunnel/pkg/server"
 )
 
 

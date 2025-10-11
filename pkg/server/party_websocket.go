@@ -10,7 +10,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
-	"tunnel/pkg/party"
+	"github.com/jeethsuresh/tunnel/pkg/party"
 )
 
 // RateLimiter tracks message rates per connection

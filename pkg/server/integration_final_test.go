@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"tunnel/pkg/party"
+	"github.com/jeethsuresh/tunnel/pkg/party"
 )
 
 // TestFullIntegration tests the complete integration of all components

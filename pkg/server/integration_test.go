@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"tunnel/pkg/party"
+	"github.com/jeethsuresh/tunnel/pkg/party"
 )
 
 // TestChatRoomLifecycle tests the complete chat room lifecycle

@@ -8,8 +8,8 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 	"github.com/rs/cors"
-	"tunnel/pkg/party"
-	"tunnel/pkg/tunnel"
+	"github.com/jeethsuresh/tunnel/pkg/party"
+	"github.com/jeethsuresh/tunnel/pkg/tunnel"
 )
 
 // InactiveTunnelData represents data for the inactive tunnel template
